@@ -24,7 +24,7 @@ SUPPORTED_GORELEASER = {
     "v2.20.1": (1, 27, 3),
     "v2.20.2": (1, 27, 4),
 }
-SETUP_GO_ACTION = "actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e"
+SETUP_GO_ACTION = "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5"
 
 
 class ContractError(ValueError):
