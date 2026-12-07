@@ -551,6 +551,12 @@ OpenBao OIDC client. The namespace travels in OIDC state, not the callback
 query. Request the `profile`, `email`, and `groups` scopes and release a groups
 claim that includes the exact string `wyrwood_admins` for admitted accounts.
 
+On OpenBao 2.7.3 and later, new admin mounts match aliases case-sensitively.
+
+Use the exact OIDC `sub` claim when managing aliases for this mount.
+
+Rerunning setup preserves the mount's alias setting.
+
 Have an OpenBao site administrator supply a provisioning token issued in the
 target namespace. Its [exact provisioning
 ACL](https://github.com/wyrd-company/wyrwood/blob/main/docs/technical-designs/openbao-admin-access.yml)

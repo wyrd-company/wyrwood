@@ -65,9 +65,7 @@ func ConfigureAdmin(ctx context.Context, client *api.Client, settings AdminSetti
 		return adminFailure("policy", true, err)
 	}
 	if !exists {
-		if err := client.Sys().EnableAuthWithOptionsWithContext(ctx, AdminAuthMount, &api.EnableAuthOptions{
-			Type: "oidc", Description: adminDescription, Config: api.MountConfigInput{ListingVisibility: "unauth"},
-		}); err != nil {
+		if err := enableAdminAuth(ctx, client); err != nil {
 			return adminFailure("mount", true, err)
 		}
 	} else {
@@ -88,6 +86,22 @@ func ConfigureAdmin(ctx context.Context, client *api.Client, settings AdminSetti
 		return adminFailure("role", true, err)
 	}
 	return nil
+}
+
+// The pinned Go client predates the case_sensitive_alias mount option.
+func enableAdminAuth(ctx context.Context, client *api.Client) error {
+	request := client.NewRequest(http.MethodPost, "/v1/sys/auth/"+AdminAuthMount)
+	if err := request.SetJSONBody(map[string]any{
+		"type": "oidc", "description": adminDescription,
+		"config": map[string]any{"listing_visibility": "unauth", "case_sensitive_alias": true},
+	}); err != nil {
+		return err
+	}
+	response, err := client.RawRequestWithContext(ctx, request)
+	if err != nil {
+		return err
+	}
+	return response.Body.Close()
 }
 
 // RemoveAdmin revokes sessions by disabling the owned mount before deleting

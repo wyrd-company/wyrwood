@@ -23,6 +23,7 @@ import (
 	"github.com/openbao/openbao/api/v2"
 	"github.com/wyrd-company/wyrwood/internal/openbao/baotest"
 	"github.com/wyrd-company/wyrwood/internal/web/oidctest"
+	"golang.org/x/mod/semver"
 )
 
 const provisionPolicy = `
@@ -163,6 +164,53 @@ func loginAdmin(t *testing.T, client *api.Client, settings AdminSettings) (*api.
 	values := callback.Query()
 	state, _, _ := strings.Cut(values.Get("state"), ",ns=")
 	return client.Logical().ReadWithDataWithContext(ctx, "auth/"+AdminAuthMount+"/oidc/callback", map[string][]string{"state": {state}, "code": {values.Get("code")}})
+}
+
+func TestAdminOIDCSubjectAliases(t *testing.T) {
+	server := baotest.Start(t)
+	provider := oidctest.Start()
+	defer provider.Close()
+	cfg := adminSettings(provider)
+	client := provisioner(t, server)
+	if err := ConfigureAdmin(context.Background(), client, cfg, provider.ClientSecret); err != nil {
+		t.Fatal(err)
+	}
+
+	entityID := func(subject string) string {
+		t.Helper()
+		provider.SignIn(oidctest.Account{Subject: subject, Groups: []string{"wyrwood_admins"}}, "")
+		logged, err := loginAdmin(t, client, cfg)
+		if err != nil || logged == nil || logged.Auth == nil || logged.Auth.EntityID == "" {
+			t.Fatalf("login with subject %q did not resolve an entity: %v", subject, err)
+		}
+		return logged.Auth.EntityID
+	}
+	lower := entityID("sample")
+	if again := entityID("sample"); lower != again {
+		t.Fatal("the same subject resolved to a different entity on the next login")
+	}
+	health, err := server.TopLevel.Sys().Health()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Older 2.7 releases do not support per-mount alias case sensitivity.
+	version := "v" + strings.TrimPrefix(health.Version, "v")
+	if !semver.IsValid(version) {
+		t.Fatalf("unexpected OpenBao version %q", health.Version)
+	}
+	if semver.Compare(version, "v2.7.3") < 0 {
+		return
+	}
+	if err := ConfigureAdmin(context.Background(), client, cfg, provider.ClientSecret); err != nil {
+		t.Fatalf("rerun: %v", err)
+	}
+	tune, err := server.Root.Logical().Read("sys/auth/" + AdminAuthMount + "/tune")
+	if err != nil || tune == nil || tune.Data["case_sensitive_alias"] != true {
+		t.Fatal("the admin mount is missing case-sensitive alias matching")
+	}
+	if upper := entityID("Sample"); upper == lower {
+		t.Fatal("subjects with different case resolved to the same entity on a new mount")
+	}
 }
 
 func TestAdminOIDCSetupAdmissionAndTeardown(t *testing.T) {

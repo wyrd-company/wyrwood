@@ -89,7 +89,20 @@ func TestOpenBaoAdminCLIInputAndFailureRedaction(t *testing.T) {
 			}
 		case r.Method == http.MethodPut && r.URL.Path == "/v1/auth/admin-oidc/role/admin":
 			w.WriteHeader(204)
-		case (r.Method == http.MethodPost && r.URL.Path == "/v1/sys/auth/admin-oidc") || (r.Method == http.MethodPut && r.URL.Path == "/v1/sys/policies/acl/namespace-admin"):
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/sys/auth/admin-oidc":
+			var mount struct {
+				Type   string `json:"type"`
+				Config struct {
+					ListingVisibility  string `json:"listing_visibility"`
+					CaseSensitiveAlias bool   `json:"case_sensitive_alias"`
+				} `json:"config"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&mount); err != nil || mount.Type != "oidc" ||
+				mount.Config.ListingVisibility != "unauth" || !mount.Config.CaseSensitiveAlias {
+				t.Error("incorrect admin auth mount options")
+			}
+			w.WriteHeader(204)
+		case r.Method == http.MethodPut && r.URL.Path == "/v1/sys/policies/acl/namespace-admin":
 			w.WriteHeader(204)
 		default:
 			t.Errorf("unexpected provisioning request: %s %s", r.Method, r.URL.Path)

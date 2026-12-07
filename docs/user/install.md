@@ -41,6 +41,14 @@ bao write -f -field=secret_id auth/approle/role/controller/secret-id
 
 Keep the secrets your containers read in this namespace.
 
+On OpenBao 2.7.3 or later, tune the new AppRole mount before its first login.
+
+```bash
+bao auth tune -case-sensitive-alias=true approle
+```
+
+Use the role ID exactly as OpenBao returns it.
+
 ### Controller container
 
 The image runs as user and group 65532. State lives in a named volume, which
