@@ -293,8 +293,10 @@ signing socket access is unavailable while an agent is stopped.
 
 2. [Back up the controller state](#back-up-before-an-upgrade), then upgrade the
    controller.
+
 3. Upgrade every agent package or executable while its service is stopped.
    Package upgrades leave inactive agents stopped.
+
 4. Start the upgraded agents:
 
    ```bash
