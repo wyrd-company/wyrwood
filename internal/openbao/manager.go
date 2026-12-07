@@ -418,9 +418,8 @@ func (manager *Manager) ListTransitKeys(ctx context.Context) (TransitKeyListing,
 	}
 	listing := TransitKeyListing{Keys: make([]TransitKey, 0, len(names))}
 	for _, name := range names {
-		// The list also returns directory entries, such as "import/" after a
-		// key import. OpenBao refuses a key name that holds a slash, so such an
-		// entry is never a key.
+		// Older OpenBao versions can list directory entries such as "import/".
+		// A Transit key name cannot contain a slash.
 		if strings.HasSuffix(name, "/") {
 			continue
 		}

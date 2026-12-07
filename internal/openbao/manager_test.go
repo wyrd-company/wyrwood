@@ -198,10 +198,6 @@ func TestListTransitKeysWithImportedKey(t *testing.T) {
 	server, manager := testManager(t)
 	server.CreateTransitKey(t, "sample-generated", "ed25519")
 	server.ImportTransitKey(t, "sample-imported")
-	listed, err := server.Root.Logical().List("transit/keys")
-	if err != nil || !slices.Contains(listed.Data["keys"].([]any), any("import/")) {
-		t.Fatalf("fixture LIST transit/keys = %#v, %v; want an import/ entry", listed, err)
-	}
 	listing, err := manager.ListTransitKeys(ctx)
 	if err != nil {
 		t.Fatalf("ListTransitKeys() = %#v, %v", listing, err)
@@ -213,6 +209,29 @@ func TestListTransitKeysWithImportedKey(t *testing.T) {
 		if key.PublicKey == nil || key.PublicKey.Type() != ssh.KeyAlgoED25519 {
 			t.Fatalf("key %s public key = %v", key.Name, key.PublicKey)
 		}
+	}
+}
+
+func TestListTransitKeysSkipsDirectoryEntries(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/v1/transit/keys" {
+			t.Errorf("unexpected request to %s", request.URL.Path)
+			http.NotFound(writer, request)
+			return
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write([]byte(`{"data":{"keys":["import/"]}}`))
+	}))
+	defer server.Close()
+	client, err := NewClient(Endpoint{Address: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager := NewManager(client, Mounts{Transit: "transit"}, "role", nil)
+	manager.token = Token{value: "sample-token", TTL: time.Hour, Obtained: time.Now()}
+	listing, err := manager.ListTransitKeys(context.Background())
+	if err != nil || len(listing.Keys) != 0 || len(listing.Unreadable) != 0 {
+		t.Fatalf("ListTransitKeys() = %#v, %v; want an empty listing", listing, err)
 	}
 }
 
