@@ -23,6 +23,7 @@ SUPPORTED_GORELEASER = {
     "v2.19.0": (1, 27, 3),
     "v2.20.1": (1, 27, 3),
     "v2.20.2": (1, 27, 4),
+    "v2.20.5": (1, 27, 4),
 }
 SETUP_GO_ACTION = "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5"
 
