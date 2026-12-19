@@ -5,4 +5,4 @@
 
 # Tools used by task docs:check; Renovate manages these pins.
 rumdl==0.4.2
-ryl==0.29.0
+ryl==0.30.1
