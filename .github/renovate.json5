@@ -18,8 +18,11 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
-      "matchStrings": ["OPENBAO_VERSION: (?<currentValue>[0-9.]+)"],
+      "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/", "/^docs/demo/stack\\.sh$/"],
+      "matchStrings": [
+        "OPENBAO_VERSION: (?<currentValue>[0-9.]+)",
+        "openbao/openbao:(?<currentValue>[0-9.]+)"
+      ],
       "depNameTemplate": "openbao/openbao",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.*)$"
