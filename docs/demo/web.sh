@@ -329,6 +329,28 @@ browse wait --text "Valid grant."
 hold 1
 browse eval "window.scrollTo(0, 0)"
 shot web-operator-key-grant
+
+# The account menu hides the background from assistive technology while
+# keeping the grant summary live. Escape returns focus to the account button.
+browse focus ".account-trigger"
+browse press Enter
+browse wait --fn 'document.activeElement.matches("[role=menuitem][href=\"/security\"]")'
+expect_page 'document.querySelector("nav[aria-label=Primary]").closest("[aria-hidden=true]") ? "hidden" : "exposed"' hidden
+snapshot=$(agent-browser snapshot)
+if ! grep -Fq 'region "What this key can do"' <<<"$snapshot"; then
+	echo "web.sh: the grant summary disappeared from the accessibility tree while the account menu was open" >&2
+	exit 1
+fi
+browse press ArrowDown
+expect_page 'document.activeElement.textContent.trim()' "Sign out"
+browse press ArrowUp
+expect_page 'document.activeElement.getAttribute("href")' /security
+browse press Escape
+browse wait '[role=menu]' --state detached
+expect_page 'document.activeElement.matches(".account-trigger") ? "focused" : "unfocused"' focused
+expect_page 'document.querySelector("nav[aria-label=Primary]").closest("[aria-hidden=true]") ? "hidden" : "exposed"' exposed
+echo "web.sh: account menu keyboard focus, Escape dismissal, and grant summary accessibility passed"
+
 browse find role button click --name "Save" --exact
 browse wait --text "Grant saved."
 
