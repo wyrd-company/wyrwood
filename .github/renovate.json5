@@ -13,6 +13,12 @@
       "matchPackageNames": ["github.com/hashicorp/hcl"],
       "matchUpdateTypes": ["major"],
       "enabled": false
+    },
+    {
+      // Hold at the last reviewed version while v0.44.0 lacks upstream release notes or a changelog.
+      "matchManagers": ["gomod"],
+      "matchPackageNames": ["golang.org/x/mod"],
+      "allowedVersions": "<=0.43.0"
     }
   ],
   "customManagers": [
