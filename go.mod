@@ -9,7 +9,7 @@ go 1.27.4
 require (
 	charm.land/ssh v0.4.3
 	charm.land/wish/v2 v2.0.6
-	github.com/coreos/go-oidc/v3 v3.21.0
+	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/hashicorp/hcl v1.0.1-vault-7
 	github.com/openbao/openbao/api/v2 v2.7.1
