@@ -8,10 +8,58 @@ package controller
 import (
 	"context"
 	"errors"
+	"net"
 	"testing"
+	"time"
 
 	gossh "golang.org/x/crypto/ssh"
+
+	"github.com/wyrd-company/wyrwood/internal/protocol"
 )
+
+func TestSSHControllerAcceptsCurve25519WithPinnedEd25519HostKey(t *testing.T) {
+	harness := startHarness(t)
+	const name = "example-agent"
+	key := harness.approveAgent(t, name)
+
+	const timeout = 5 * time.Second
+	conn, err := net.DialTimeout("tcp", harness.address, timeout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := conn.SetDeadline(time.Now().Add(timeout)); err != nil {
+		t.Fatal(err)
+	}
+	transport, channels, requests, err := gossh.NewClientConn(conn, harness.address, &gossh.ClientConfig{
+		Config: gossh.Config{
+			KeyExchanges:   []string{gossh.KeyExchangeCurve25519},
+			RekeyThreshold: 1024,
+		},
+		User:              name,
+		Auth:              []gossh.AuthMethod{gossh.PublicKeys(key)},
+		HostKeyAlgorithms: []string{gossh.KeyAlgoED25519},
+		HostKeyCallback:   gossh.FixedHostKey(harness.hostKey),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := gossh.NewClient(transport, channels, requests)
+	defer client.Close()
+
+	// Cross the rekey threshold before opening the agent subsystem on the same connection.
+	if _, _, err := client.SendRequest("test-rekey", true, make([]byte, 4096)); err != nil {
+		t.Fatal(err)
+	}
+	session, err := client.NewSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	if err := session.RequestSubsystem(protocol.SubsystemName); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestSSHDependencyUpgradePreservesSessionBoundaries(t *testing.T) {
 	harness := startHarness(t)
