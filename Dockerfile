@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # ---
 # relationships:
 #   implements: controller
@@ -29,7 +29,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
     -o /out/wyrwood ./cmd/wyrwood \
  && mkdir -p /out/state/ssh /out/etc
 
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 COPY --from=build /out/wyrwood /usr/bin/wyrwood
 COPY --from=build --chown=65532:65532 /out/state /var/lib/wyrwood
 COPY --from=build /out/etc /etc/wyrwood
