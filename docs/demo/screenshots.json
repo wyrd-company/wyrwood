@@ -5,7 +5,7 @@
     "docs/demo/record.sh": "63b8dd79fb1d9bfce69071c9aaacca58584e137d7044ebff5b549ea4a3eb25b9",
     "docs/demo/stack.sh": "2e0394f07d8defae48bf4b819eaa6f0e74387f593df223d1021972e1d0e92543",
     "docs/demo/web.sh": "1f8f002960953d400f47ebbcd831e7ce91a6761dd2d6ea761dd94ef32b0313c3",
-    "internal/integration/testdata/Dockerfile": "409785426b5f7db3311c119d35977eaab1f5fb9431752099084ac5aa24f6df53",
+    "internal/integration/testdata/Dockerfile": "1ceabf67b08c82405d502cd20009b326388e9ba1504075bf53f941900d691e70",
     "internal/web/auth.go": "a0a9a873a409d8ec2c92abe792f09c7f2f41e979cff6077284016f4b10d3bd41",
     "internal/web/binding_list.go": "3330a04e6ac2d7357d58da2e1f3586b7902a8a02d12d271e235d1f964da1c7f9",
     "internal/web/binding_screens.go": "541ad8c32ed807e863bfb9454cfcc7c1ef0307b2a7e260e1427780c2201c9120",
@@ -84,9 +84,9 @@
     "internal/web/web.go": "b68c136f96023d72e5d71a108058d5df610648ba8f2311f17f6e445789db8fd2"
   },
   "screenshots": {
-    "docs/user/assets/web-account-menu.png": "ea484a9bb668044a17c7c03e4e54c185f695d426cd422179c9b8f449010d2953",
+    "docs/user/assets/web-account-menu.png": "305d92b51d3fe72a8d4dc4d0eea3b6270e3543ed18702139e804df16a597571a",
     "docs/user/assets/web-add-binding.png": "3a94c146c7b3bc3d7dd27431950bd6ecf7f4abad2fd074947f42c643b4b59f05",
-    "docs/user/assets/web-agents.png": "0d321b2d5f7797d6be2536c8cca48ee441f1629e837dcc78ac54b2bc3f537723",
+    "docs/user/assets/web-agents.png": "5b548c8c54897c5644a284a74f6f3280ec5a542d76928d863dbf1e37f1760161",
     "docs/user/assets/web-bind-effective.png": "327c074c7aeba297a6b2d9872e3267f65c2f3ecd51d68c6a3d97e18d6dc7c4eb",
     "docs/user/assets/web-bind-settings.png": "7c31350533c6e14d1359d43cbce25947d54f5bb1952f7e1cabf486cab3fc70d8",
     "docs/user/assets/web-bind-typed.png": "a9ab02d23f01ebffc0dec601b3b33799fbd7bf7fd8bebccc7bc9e09724a292f9",
@@ -99,11 +99,11 @@
     "docs/user/assets/web-binding.png": "5fbf0512d16374d5626d4427441e59d53e147cefbfb40da58d97334112f9c566",
     "docs/user/assets/web-bindings.png": "1a97fc57c467681bad3abd9d8f84ce388a33010ff61071bed5a3270fcff34289",
     "docs/user/assets/web-container-setup.png": "6688b866864818cb38489207fc9b7c31c733039ec1335226f32f9b60b31aa613",
-    "docs/user/assets/web-events-grant.png": "a57172a986b87b620fd2b6e3e6696665aa89b152d83c9f6b8fbfdeb5d7bfd8a8",
-    "docs/user/assets/web-events.png": "8e8e75621e624534507c772fab52f95e319f351113de0e68e110a784857aca88",
-    "docs/user/assets/web-keys.png": "a6ded1a790ba7968b133d203a0e052c4d521c9b7a20dd219de6999d625256519",
-    "docs/user/assets/web-operator-key-grant.png": "9e6c8e556009cba4a39c39a6282da8fe478cec07a7303a0955e469a1c776aa47",
-    "docs/user/assets/web-operator-keys.png": "6bf9dce7b15c1b049d633bcd5ff78b0f8f392ee125fc45ac997154e155a9ff2b",
+    "docs/user/assets/web-events-grant.png": "253eb5b287f12d0773cb29a5e4ae94e4fe486148f6f1415e33bfd5335ead7d1b",
+    "docs/user/assets/web-events.png": "5f31a33c1bbdf361f8ebf9facc51d2f6eb3fa5798223141a0c8cbe957dc1e4cb",
+    "docs/user/assets/web-keys.png": "12687d16b9ed0fd5eab346083b70446482d99a51ab5282e1ff44639383dfe5f7",
+    "docs/user/assets/web-operator-key-grant.png": "54802e7ebeb449ecb18340b21b23e13137b87cf7a99857adc9b8892ceb66a19d",
+    "docs/user/assets/web-operator-keys.png": "98b223959edd9d50a63e40e2c34e7f2f696609270a98668faa7e515218fa1e2c",
     "docs/user/assets/web-phone-menu.png": "c8cdddda5542672d92e61f4596681c9cde0a416c078fa130846511712e6d4779",
     "docs/user/assets/web-policy-bindings.png": "6c5d01ab070f4408bee058c4336a00090beabdb2ff451a6b31c73d34a0f05eb1",
     "docs/user/assets/web-policy-contract.png": "cc4312eac41ace501ac6e18fb520ee4c33232ae1fb5bed79a6db7f0523ea0668",
@@ -115,6 +115,6 @@
     "docs/user/assets/web-policy.png": "cc02bae03f5c70283203336d1e446ceb1bc6d8bfa54c55e155f56d2d46795233",
     "docs/user/assets/web-security.png": "0d991caea20def96310e833d245199449f2bad7698c7752b7cc4708186681327",
     "docs/user/assets/web-settings.png": "694f03ea3b4f2b76326177ec2618d2deb133d5da55907dc2a0aa0096675150e3",
-    "docs/user/assets/web-versions.png": "30b51fa689aeea816d78485ca8fdf0b5a9143fee6d5a2ef4069d41b30af9d2ad"
+    "docs/user/assets/web-versions.png": "893890017f292f1a7eb1d5a92bb1b11e366a8870462f39521f863b846fe1a253"
   }
 }
