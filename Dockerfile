@@ -6,14 +6,14 @@
 
 # The controller image. Go cross-compiles for the target platform, so a
 # multi-platform build needs no emulation.
-FROM --platform=$BUILDPLATFORM node:26-bookworm-slim AS frontend
+FROM --platform=$BUILDPLATFORM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS frontend
 WORKDIR /frontend
 COPY internal/web/frontend/package.json internal/web/frontend/pnpm-lock.yaml ./
 RUN npm install --global corepack && corepack enable && pnpm install --frozen-lockfile
 COPY internal/web/frontend ./
 RUN pnpm run build
 
-FROM --platform=$BUILDPLATFORM golang:1.27.5 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS build
 ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION=dev
