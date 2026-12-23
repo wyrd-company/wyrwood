@@ -129,6 +129,7 @@ class MediaCheckTest(unittest.TestCase):
             f'See {design_url} for details.',
             f'[Design][d]\n\n[d]: {design_url}',
             f'<a href="{design_url}">ACL</a>',
+            f'[![Logo](assets/logo.svg)]({design_url})',
             '[Spec](../specifications/policy.yml)',
             '[Spec][s]\n\n[s]: ../specifications/policy.yml',
         ):
@@ -146,6 +147,8 @@ class MediaCheckTest(unittest.TestCase):
             '[Broken][b]\n\n[b]: overview.md#no-such-heading',
             '<a href="schemas/missing.json">Download</a>',
             '<img src="assets/missing.png" alt="missing">',
+            '[![Logo](assets/logo.svg)](schemas/missing.json)',
+            '[![Logo](assets/logo.svg)](overview.md#no-such-heading)',
         ):
             page.write_text(BASE_PAGE + '\n' + bad + '\n')
             self.assertEqual(self.run_check(), 1, bad)
