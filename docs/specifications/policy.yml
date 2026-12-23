@@ -8,7 +8,7 @@ description: >-
   A Wyrwood policy is the document the controller stores for each named
   policy. Agents receive a resolved effective assignment with source provenance.
   The reusable document structure
-  is defined by `assets/policy/policy.schema.json`.
+  is defined by `policy.schema.json`.
 
   `name` is a lower-kebab-case slug unique in the controller and is the suffix
   of the OpenBao policy name `wyrwood-<name>`, with a `--<generation>` suffix when

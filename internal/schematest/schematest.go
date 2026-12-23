@@ -22,15 +22,15 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-// Asset names a schema asset relative to docs/specifications/assets.
+// Asset names a schema definition relative to docs/specifications.
 type Asset string
 
 const (
-	OperationalEvent        Asset = "operational-events/operational-event.schema.json"
-	AgentControllerMessage  Asset = "agent-controller-protocol/message.schema.json"
-	Policy                  Asset = "policy/policy.schema.json"
-	AgentConfiguration      Asset = "configuration/agent.schema.json"
-	ControllerConfiguration Asset = "configuration/controller.schema.json"
+	OperationalEvent        Asset = "operational-events.schema.json"
+	AgentControllerMessage  Asset = "agent-controller-protocol.message.schema.json"
+	Policy                  Asset = "policy.schema.json"
+	AgentConfiguration      Asset = "configuration.agent.schema.json"
+	ControllerConfiguration Asset = "configuration.controller.schema.json"
 )
 
 var allAssets = []Asset{OperationalEvent, AgentControllerMessage, Policy, AgentConfiguration, ControllerConfiguration}
@@ -41,9 +41,9 @@ func Root() string {
 	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
 }
 
-// Path returns the absolute path of a schema asset.
+// Path returns the absolute path of a schema definition.
 func Path(asset Asset) string {
-	return filepath.Join(Root(), "docs", "specifications", "assets", filepath.FromSlash(string(asset)))
+	return filepath.Join(Root(), "docs", "specifications", filepath.FromSlash(string(asset)))
 }
 
 // Load returns the raw decoded schema document.
