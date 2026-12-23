@@ -13,7 +13,7 @@ description: >-
 
   Agents and the controller exchange newline-delimited JSON messages over the
   `wyrwood` SSH subsystem on an authenticated SSH connection. Message shapes
-  are defined by `assets/agent-controller-protocol/message.schema.json`.
+  are defined by `agent-controller-protocol.message.schema.json`.
   Every message has integer `version` 2 and a `type`. A line is at most 1 MiB.
   Unknown fields are rejected.
 

@@ -3,7 +3,7 @@ relationships: {}
 format: json-schema
 description: >-
   Agent and controller operational history is a bounded sequence of closed
-  event records defined by `assets/operational-events/operational-event.schema.json`.
+  event records defined by `operational-events.schema.json`.
   Each record has an RFC 3339 timestamp, a categorical `operation`, a
   categorical `outcome`, a non-negative latency in nanoseconds, and an
   optional categorical `error`. Agent records may carry the container key
