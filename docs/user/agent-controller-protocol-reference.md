@@ -235,8 +235,8 @@ Direction: Agent to controller.
 | `settings` | `object` | yes | - | - |
 | `settings.access-group` | `integer` | no | - | min 0; max 4.294967294e+09 |
 | `settings.enforcement` | `string` (enum) | yes | - | one of `report`, `recreate` |
-| `settings.token-max-ttl` | `string` | yes | - | pattern `^[0-9]+(m\\|h)$` |
-| `settings.token-ttl` | `string` | yes | - | pattern `^[0-9]+(m\\|h)$` |
+| `settings.token-max-ttl` | `string` | yes | - | pattern `^[0-9]+(m\|h)$` |
+| `settings.token-ttl` | `string` | yes | - | pattern `^[0-9]+(m\|h)$` |
 | `settings.values` | `object` | no | - | max properties 16; keys match `^[a-z][a-z0-9_]*$`; key max length 64; values: string, max length 128, pattern `^[A-Za-z0-9_-]+$` |
 | `sources` | array of `object` | yes | - | min items 1 |
 | `sources[].generation` | `integer` | no | - | min 2 |
