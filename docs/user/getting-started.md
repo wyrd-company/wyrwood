@@ -22,6 +22,20 @@ inside the container:
 
 ![Wyrwood web interface and command-line workflow recording](assets/demo.gif)
 
+## Prerequisites
+
+Before starting this lesson, make sure we have:
+
+- A running Wyrwood controller and an OpenBao `wyrwood` namespace with the `kv`
+  (v2) and `transit` secret engines enabled (see
+  [Install and upgrade Wyrwood](install.md#controller)).
+- The `bao` CLI pointed at that OpenBao server (`BAO_ADDR`) and authenticated
+  with an administrator token (`BAO_TOKEN`).
+- A Linux host running Docker Engine with the Wyrwood agent package installed,
+  or with the release executable installed and
+  `sudo wyrwood agent service install` completed so the `wyrwood-agent` unit
+  exists (see [Install and upgrade Wyrwood](install.md#agent)).
+
 ## Seed OpenBao and start a test container
 
 First, we create one synthetic KV secret and one Ed25519 Transit key in the
