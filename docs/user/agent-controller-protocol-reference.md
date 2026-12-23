@@ -45,7 +45,7 @@ Direction: Agent to controller.
 | `assignable-groups` | `object` | no | - | - |
 | `assignable-groups.any` | `boolean` | no | - | - |
 | `assignable-groups.groups` | array of `object` | yes | - | - |
-| `assignable-groups.groups[].gid` | `integer` | yes | - | min 0; max 4.294967294e+09 |
+| `assignable-groups.groups[].gid` | `integer` | yes | - | min 0; max 4294967294 |
 | `assignable-groups.groups[].name` | `string` | no | - | - |
 | `type` | const `hello` | yes | - | - |
 | `version` | const `2` | yes | - | - |
@@ -68,7 +68,7 @@ Direction: Agent to controller.
 | --- | --- | --- | --- | --- |
 | `binding` | `$ref` (`id`) | yes | - | - |
 | `container-id` | `string` | no | - | pattern `^[0-9a-f]{64}$` |
-| `failed-items` | array of `string` | no | - | - |
+| `failed-items` | array of `string` | no | - | items: one of `mount`, `env`, `access-group`, `consumer-directory`, `socket-access`, `recreate-not-allowed` |
 | `outcome` | `string` | yes | - | one of `conforming`, `non-conforming`, `recreating`, `recreated`, `recreate-failed` |
 | `reason` | `string` | no | - | one of `engine-error`, `create-failed`, `start-failed` |
 | `type` | const `contract-result` | yes | - | - |
@@ -93,7 +93,7 @@ Direction: Controller to agent.
 | `bindings` | array of `object` | yes | - | - |
 | `bindings[].assignment` | `$ref` (`id`) | yes | - | - |
 | `bindings[].binding` | `$ref` (`id`) | yes | - | - |
-| `bindings[].directory` | `$ref` (`directory-name`) | no | - | - |
+| `bindings[].directory` | `$ref` (`directory-name`) | no | - | forbidden when `key.kind` is `name` |
 | `bindings[].key` | `$ref` (`key`) | yes | - | - |
 | `bindings[].policy` | `$ref` (`effective`) | yes | - | - |
 | `openbao` | `object` | yes | - | - |
@@ -146,8 +146,8 @@ Direction: Controller to agent.
 | Field | Type | Required | Default | Constraints |
 | --- | --- | --- | --- | --- |
 | `binding` | `$ref` (`id`) | yes | - | - |
-| `outcome` | `$ref` (`contract-result/properties/outcome`) | yes | - | - |
-| `reason` | `$ref` (`contract-result/properties/reason`) | no | - | - |
+| `outcome` | `$ref` (`contract-result/properties/outcome`) | yes | - | one of `conforming`, `non-conforming`, `recreating`, `recreated`, `recreate-failed` |
+| `reason` | `$ref` (`contract-result/properties/reason`) | no | - | one of `engine-error`, `create-failed`, `start-failed` |
 | `type` | const `result-recorded` | yes | - | - |
 | `version` | const `2` | yes | - | - |
 
@@ -169,7 +169,7 @@ Direction: Controller to agent.
 
 | Field | Type | Required | Default | Constraints |
 | --- | --- | --- | --- | --- |
-| `accessor` | `$ref` (`token-accessor/properties/accessor`) | yes | - | - |
+| `accessor` | `$ref` (`token-accessor/properties/accessor`) | yes | - | pattern `^[A-Za-z0-9.]{1,128}$` |
 | `assignment` | `$ref` (`id`) | yes | - | - |
 | `binding` | `$ref` (`id`) | yes | - | - |
 | `type` | const `accessor-recorded` | yes | - | - |
@@ -184,15 +184,15 @@ Direction: Agent to controller.
 | `assignment` | `$ref` (`id`) | yes | - | - |
 | `binding` | `$ref` (`id`) | yes | - | - |
 | `consumers` | array of `object` | yes | - | max items 1024 |
-| `consumers[].access-group` | `integer` | no | - | min 0; max 4.294967294e+09 |
+| `consumers[].access-group` | `integer` | no | - | min 0; max 4294967294 |
 | `consumers[].container-id` | `string` | no | - | pattern `^[0-9a-f]{64}$` |
 | `consumers[].directory` | `string` | no | - | max length 4096 |
-| `consumers[].failed` | `$ref` (`contract-result/properties/failed-items/items`) | no | - | - |
-| `consumers[].sockets` | array of `string` (enum) | no | - | - |
-| `failed-items` | `$ref` (`contract-result/properties/failed-items`) | no | - | - |
+| `consumers[].failed` | `$ref` (`contract-result/properties/failed-items/items`) | no | - | one of `mount`, `env`, `access-group`, `consumer-directory`, `socket-access`, `recreate-not-allowed` |
+| `consumers[].sockets` | array of `string` (enum) | no | - | items: one of `vault.sock`, `ssh-agent.sock` |
+| `failed-items` | `$ref` (`contract-result/properties/failed-items`) | no | - | items: one of `mount`, `env`, `access-group`, `consumer-directory`, `socket-access`, `recreate-not-allowed` |
 | `last-error` | `string` (enum) | no | - | one of `openbao-denied`, `openbao-timeout`, `openbao-unavailable` |
-| `outcome` | `$ref` (`contract-result/properties/outcome`) | no | - | - |
-| `reason` | `$ref` (`contract-result/properties/reason`) | no | - | - |
+| `outcome` | `$ref` (`contract-result/properties/outcome`) | no | - | one of `conforming`, `non-conforming`, `recreating`, `recreated`, `recreate-failed` |
+| `reason` | `$ref` (`contract-result/properties/reason`) | no | - | one of `engine-error`, `create-failed`, `start-failed` |
 | `token` | `string` (enum) | yes | - | one of `valid`, `expired`, `none` |
 | `type` | const `binding-status` | yes | - | - |
 | `version` | const `2` | yes | - | - |
@@ -225,7 +225,7 @@ Direction: Agent to controller.
 | Field | Type | Required | Default | Constraints |
 | --- | --- | --- | --- | --- |
 | `contract` | `object` | yes | - | - |
-| `contract.access-group` | `integer` | no | - | min 0; max 4.294967294e+09 |
+| `contract.access-group` | `integer` | no | - | min 0; max 4294967294 |
 | `contract.enforcement` | `string` (enum) | yes | - | one of `report`, `recreate` |
 | `contract.env` | `object` | no | - | max properties 64; keys match `^[A-Z_][A-Z0-9_]*$`; values: string, max length 4096 |
 | `contract.mount-target` | `string` | yes | - | pattern `^/` |
@@ -233,7 +233,7 @@ Direction: Agent to controller.
 | `openbao.agent-token-renewal` | `boolean` | no | - | - |
 | `openbao.policy` | `string` | yes | - | - |
 | `settings` | `object` | yes | - | - |
-| `settings.access-group` | `integer` | no | - | min 0; max 4.294967294e+09 |
+| `settings.access-group` | `integer` | no | - | min 0; max 4294967294 |
 | `settings.enforcement` | `string` (enum) | yes | - | one of `report`, `recreate` |
 | `settings.token-max-ttl` | `string` | yes | - | pattern `^[0-9]+(m\|h)$` |
 | `settings.token-ttl` | `string` | yes | - | pattern `^[0-9]+(m\|h)$` |

@@ -26,6 +26,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -468,7 +469,7 @@ type fieldRow struct {
 	constraints string
 }
 
-func collectSchemaRows(schema map[string]any, prefix string) []fieldRow {
+func collectSchemaRows(root, schema map[string]any, prefix string) []fieldRow {
 	var rows []fieldRow
 	props, _ := schema["properties"].(map[string]any)
 	if len(props) == 0 {
@@ -482,6 +483,7 @@ func collectSchemaRows(schema map[string]any, prefix string) []fieldRow {
 			}
 		}
 	}
+	condRules := extractConditionalFieldRules(schema)
 	names := make([]string, 0, len(props))
 	for name := range props {
 		names = append(names, name)
@@ -503,18 +505,119 @@ func collectSchemaRows(schema map[string]any, prefix string) []fieldRow {
 			typeName:    schemaTypeLabel(sub),
 			required:    req,
 			defaultVal:  schemaDefaultLabel(sub),
-			constraints: schemaConstraintsLabel(sub),
+			constraints: schemaConstraintsLabel(root, sub, condRules[name]...),
 		})
 		if subProps, ok := sub["properties"].(map[string]any); ok && len(subProps) > 0 {
-			rows = append(rows, collectSchemaRows(sub, full)...)
+			rows = append(rows, collectSchemaRows(root, sub, full)...)
 		}
 		if items, ok := sub["items"].(map[string]any); ok {
 			if itemProps, ok := items["properties"].(map[string]any); ok && len(itemProps) > 0 {
-				rows = append(rows, collectSchemaRows(items, full+"[]")...)
+				rows = append(rows, collectSchemaRows(root, items, full+"[]")...)
 			}
 		}
 	}
 	return rows
+}
+
+func extractConditionalFieldRules(schema map[string]any) map[string][]string {
+	rules := map[string][]string{}
+	ifClause, ok := schema["if"].(map[string]any)
+	if !ok {
+		return rules
+	}
+	cond := describeIfCondition(ifClause)
+	if cond == "" {
+		return rules
+	}
+	if thenClause, ok := schema["then"].(map[string]any); ok {
+		applyConditionalAction(rules, thenClause, cond)
+	}
+	if elseClause, ok := schema["else"].(map[string]any); ok {
+		applyConditionalAction(rules, elseClause, "not ("+cond+")")
+	}
+	return rules
+}
+
+func describeIfCondition(clause map[string]any) string {
+	var preds []string
+	collectIfPredicates(clause, "", &preds)
+	sort.Strings(preds)
+	return strings.Join(preds, " and ")
+}
+
+func collectIfPredicates(clause map[string]any, prefix string, preds *[]string) {
+	if c, ok := clause["const"]; ok && prefix != "" {
+		*preds = append(*preds, fmt.Sprintf("`%s` is `%v`", prefix, c))
+	}
+	if enumVals, ok := clause["enum"].([]any); ok && len(enumVals) > 0 && prefix != "" {
+		vals := make([]string, 0, len(enumVals))
+		for _, v := range enumVals {
+			vals = append(vals, fmt.Sprintf("`%v`", v))
+		}
+		*preds = append(*preds, fmt.Sprintf("`%s` is one of %s", prefix, strings.Join(vals, ", ")))
+	}
+	props, ok := clause["properties"].(map[string]any)
+	if !ok {
+		return
+	}
+	for _, name := range sortedMapKeys(props) {
+		sub, ok := props[name].(map[string]any)
+		if !ok {
+			continue
+		}
+		next := name
+		if prefix != "" {
+			next = prefix + "." + name
+		}
+		collectIfPredicates(sub, next, preds)
+	}
+}
+
+func applyConditionalAction(rules map[string][]string, action map[string]any, cond string) {
+	if reqs, ok := action["required"].([]any); ok {
+		for _, item := range reqs {
+			if name, ok := item.(string); ok {
+				rules[name] = append(rules[name], "required when "+cond)
+			}
+		}
+	}
+	if notClause, ok := action["not"].(map[string]any); ok {
+		if reqs, ok := notClause["required"].([]any); ok {
+			for _, item := range reqs {
+				if name, ok := item.(string); ok {
+					rules[name] = append(rules[name], "forbidden when "+cond)
+				}
+			}
+		}
+	}
+}
+
+func resolveLocalRef(root map[string]any, ref string) map[string]any {
+	if root == nil || !strings.HasPrefix(ref, "#/") {
+		return nil
+	}
+	cur := any(root)
+	for _, seg := range strings.Split(strings.TrimPrefix(ref, "#/"), "/") {
+		seg = strings.ReplaceAll(strings.ReplaceAll(seg, "~1", "/"), "~0", "~")
+		m, ok := cur.(map[string]any)
+		if !ok {
+			return nil
+		}
+		next, ok := m[seg]
+		if !ok {
+			return nil
+		}
+		cur = next
+	}
+	out, _ := cur.(map[string]any)
+	return out
+}
+
+func formatSchemaNumber(val any) string {
+	if f, ok := val.(float64); ok && !math.IsNaN(f) && !math.IsInf(f, 0) && f == math.Trunc(f) {
+		return strconv.FormatInt(int64(f), 10)
+	}
+	return fmt.Sprintf("%v", val)
 }
 
 func schemaTypeLabel(sub map[string]any) string {
@@ -557,8 +660,13 @@ func schemaDefaultLabel(sub map[string]any) string {
 	return "`" + string(encoded) + "`"
 }
 
-func schemaConstraintsLabel(sub map[string]any) string {
-	var parts []string
+func schemaConstraintsLabel(root, sub map[string]any, extra ...string) string {
+	parts := append([]string(nil), extra...)
+	if ref, ok := sub["$ref"].(string); ok && strings.Contains(ref, "/properties/") {
+		if target := resolveLocalRef(root, ref); target != nil {
+			sub = target
+		}
+	}
 	if desc, ok := sub["description"].(string); ok && desc != "" {
 		parts = append(parts, strings.TrimSpace(desc))
 	}
@@ -580,35 +688,47 @@ func schemaConstraintsLabel(sub map[string]any) string {
 		}
 	}
 	if minLen, ok := sub["minLength"]; ok {
-		parts = append(parts, fmt.Sprintf("min length %v", minLen))
+		parts = append(parts, "min length "+formatSchemaNumber(minLen))
 	}
 	if maxLen, ok := sub["maxLength"]; ok {
-		parts = append(parts, fmt.Sprintf("max length %v", maxLen))
+		parts = append(parts, "max length "+formatSchemaNumber(maxLen))
 	}
 	if minVal, ok := sub["minimum"]; ok {
-		parts = append(parts, fmt.Sprintf("min %v", minVal))
+		parts = append(parts, "min "+formatSchemaNumber(minVal))
 	}
 	if maxVal, ok := sub["maximum"]; ok {
-		parts = append(parts, fmt.Sprintf("max %v", maxVal))
+		parts = append(parts, "max "+formatSchemaNumber(maxVal))
 	}
 	if minItems, ok := sub["minItems"]; ok {
-		parts = append(parts, fmt.Sprintf("min items %v", minItems))
+		parts = append(parts, "min items "+formatSchemaNumber(minItems))
 	}
 	if maxItems, ok := sub["maxItems"]; ok {
-		parts = append(parts, fmt.Sprintf("max items %v", maxItems))
+		parts = append(parts, "max items "+formatSchemaNumber(maxItems))
 	}
 	if uniq, ok := sub["uniqueItems"].(bool); ok && uniq {
 		parts = append(parts, "unique items")
 	}
+	if items, ok := sub["items"].(map[string]any); ok {
+		if _, hasObjProps := items["properties"].(map[string]any); !hasObjProps {
+			if itemConstraints := schemaConstraintsLabel(root, items); itemConstraints != "-" {
+				parts = append(parts, "items: "+strings.ReplaceAll(itemConstraints, `\|`, "|"))
+			}
+		}
+	}
+	if notClause, ok := sub["not"].(map[string]any); ok {
+		if notDesc := describeNotConstraint(notClause); notDesc != "" {
+			parts = append(parts, "not "+notDesc)
+		}
+	}
 	if maxProps, ok := sub["maxProperties"]; ok {
-		parts = append(parts, fmt.Sprintf("max properties %v", maxProps))
+		parts = append(parts, "max properties "+formatSchemaNumber(maxProps))
 	}
 	if pn, ok := sub["propertyNames"].(map[string]any); ok {
 		if p, ok := pn["pattern"].(string); ok {
 			parts = append(parts, fmt.Sprintf("keys match `%s`", p))
 		}
 		if ml, ok := pn["maxLength"]; ok {
-			parts = append(parts, fmt.Sprintf("key max length %v", ml))
+			parts = append(parts, "key max length "+formatSchemaNumber(ml))
 		}
 	}
 	if ap, ok := sub["additionalProperties"].(map[string]any); ok {
@@ -617,7 +737,7 @@ func schemaConstraintsLabel(sub map[string]any) string {
 			apParts = append(apParts, t)
 		}
 		if ml, ok := ap["maxLength"]; ok {
-			apParts = append(apParts, fmt.Sprintf("max length %v", ml))
+			apParts = append(apParts, "max length "+formatSchemaNumber(ml))
 		}
 		if p, ok := ap["pattern"].(string); ok {
 			apParts = append(apParts, fmt.Sprintf("pattern `%s`", p))
@@ -630,6 +750,36 @@ func schemaConstraintsLabel(sub map[string]any) string {
 		return "-"
 	}
 	return escapePipe(strings.Join(parts, "; "))
+}
+
+func describeNotConstraint(clause map[string]any) string {
+	if anyOf, ok := clause["anyOf"].([]any); ok {
+		var alts []string
+		for _, raw := range anyOf {
+			m, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			if d := describeNotConstraint(m); d != "" {
+				alts = append(alts, d)
+			}
+		}
+		return strings.Join(alts, ", ")
+	}
+	if c, ok := clause["const"]; ok {
+		return fmt.Sprintf("`%v`", c)
+	}
+	if p, ok := clause["pattern"].(string); ok {
+		return fmt.Sprintf("pattern `%s`", p)
+	}
+	if enumVals, ok := clause["enum"].([]any); ok {
+		vals := make([]string, 0, len(enumVals))
+		for _, v := range enumVals {
+			vals = append(vals, fmt.Sprintf("`%v`", v))
+		}
+		return "one of " + strings.Join(vals, ", ")
+	}
+	return ""
 }
 
 func escapePipe(s string) string {
@@ -684,7 +834,7 @@ func generateConfigurationPage(controllerSchema, agentSchema map[string]any) (st
 	buf.WriteString("## Controller configuration\n\n")
 	buf.WriteString("Schema title: " + fmt.Sprint(controllerSchema["title"]) + ". Unknown properties\n")
 	buf.WriteString("are rejected at every object level.\n\n")
-	writeFieldTable(&buf, collectSchemaRows(controllerSchema, ""))
+	writeFieldTable(&buf, collectSchemaRows(controllerSchema, controllerSchema, ""))
 	buf.WriteString("\n")
 	buf.WriteString("Runtime bounds enforced by the controller loader:\n\n")
 	buf.WriteString("- `http.session-ttl` must be a Go duration between `15m` and `24h`.\n")
@@ -701,7 +851,7 @@ func generateConfigurationPage(controllerSchema, agentSchema map[string]any) (st
 	buf.WriteString("## Agent configuration\n\n")
 	buf.WriteString("Schema title: " + fmt.Sprint(agentSchema["title"]) + ". Unknown properties\n")
 	buf.WriteString("are rejected at every object level.\n\n")
-	writeFieldTable(&buf, collectSchemaRows(agentSchema, ""))
+	writeFieldTable(&buf, collectSchemaRows(agentSchema, agentSchema, ""))
 	buf.WriteString("\n")
 	buf.WriteString("Runtime bounds enforced by the agent loader:\n\n")
 	buf.WriteString("- `engine.socket` and `engine.proxy-socket` must be distinct canonical paths.\n")
@@ -734,7 +884,7 @@ func generatePolicyPage(policySchema map[string]any) (string, error) {
 	buf.WriteString("## Fields\n\n")
 	buf.WriteString("Schema title: " + fmt.Sprint(policySchema["title"]) + ". Unknown properties\n")
 	buf.WriteString("are rejected at every object level.\n\n")
-	writeFieldTable(&buf, collectSchemaRows(policySchema, ""))
+	writeFieldTable(&buf, collectSchemaRows(policySchema, policySchema, ""))
 	buf.WriteString("\n")
 
 	if defs, ok := policySchema["$defs"].(map[string]any); ok && len(defs) > 0 {
@@ -743,7 +893,7 @@ func generatePolicyPage(policySchema map[string]any) (string, error) {
 		buf.WriteString("| --- | --- | --- |\n")
 		for _, name := range sortedMapKeys(defs) {
 			def, _ := defs[name].(map[string]any)
-			fmt.Fprintf(&buf, "| `%s` | %s | %s |\n", name, schemaTypeLabel(def), schemaConstraintsLabel(def))
+			fmt.Fprintf(&buf, "| `%s` | %s | %s |\n", name, schemaTypeLabel(def), schemaConstraintsLabel(policySchema, def))
 		}
 		buf.WriteString("\n")
 	}
@@ -1178,7 +1328,7 @@ func generateProtocolPage(msgSchema map[string]any) (string, error) {
 	buf.WriteString("  [agent-controller-policy-set.json](examples/agent-controller-policy-set.json)\n\n")
 
 	buf.WriteString("## Message envelope\n\n")
-	writeFieldTable(&buf, collectSchemaRows(msgSchema, ""))
+	writeFieldTable(&buf, collectSchemaRows(msgSchema, msgSchema, ""))
 	buf.WriteString("\n")
 
 	defs, _ := msgSchema["$defs"].(map[string]any)
@@ -1206,7 +1356,7 @@ func generateProtocolPage(msgSchema map[string]any) (string, error) {
 		}
 		buf.WriteString("### `" + mt + "`\n\n")
 		buf.WriteString("Direction: " + direction + ".\n\n")
-		writeFieldTable(&buf, collectSchemaRows(def, ""))
+		writeFieldTable(&buf, collectSchemaRows(msgSchema, def, ""))
 		buf.WriteString("\n")
 	}
 
@@ -1217,13 +1367,13 @@ func generateProtocolPage(msgSchema map[string]any) (string, error) {
 		}
 		def, _ := defs[name].(map[string]any)
 		buf.WriteString("### `" + name + "`\n\n")
-		rows := collectSchemaRows(def, "")
+		rows := collectSchemaRows(msgSchema, def, "")
 		if len(rows) > 0 {
 			writeFieldTable(&buf, rows)
 		} else {
 			buf.WriteString("| Type | Constraints |\n")
 			buf.WriteString("| --- | --- |\n")
-			fmt.Fprintf(&buf, "| %s | %s |\n", schemaTypeLabel(def), schemaConstraintsLabel(def))
+			fmt.Fprintf(&buf, "| %s | %s |\n", schemaTypeLabel(def), schemaConstraintsLabel(msgSchema, def))
 		}
 		buf.WriteString("\n")
 	}
@@ -1253,7 +1403,7 @@ func generateEventsPage(eventSchema map[string]any) (string, error) {
 	buf.WriteString("  [operational-event.json](examples/operational-event.json)\n\n")
 
 	buf.WriteString("## Event record fields\n\n")
-	writeFieldTable(&buf, collectSchemaRows(eventSchema, ""))
+	writeFieldTable(&buf, collectSchemaRows(eventSchema, eventSchema, ""))
 	buf.WriteString("\n")
 
 	props, _ := eventSchema["properties"].(map[string]any)

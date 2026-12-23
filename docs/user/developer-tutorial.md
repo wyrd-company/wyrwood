@@ -30,7 +30,11 @@ We need:
 ## Step 1: Register and approve an operator key
 
 First, we create a saved operator login on the machine that will run our
-program. Replace `<controller-host>` with your controller's SSH hostname.
+program. Replace `<controller-host>` with your controller's SSH hostname. On
+the first login, the CLI displays the controller's SSH host-key fingerprint and
+asks us to confirm it before saving the profile; compare the fingerprint with
+the controller web interface or `wyrwood controller host-key`, then answer `y`
+if it matches:
 
 ```bash
 wyrwood operator login ssh://<controller-host>:2222 --label tutorial-app
@@ -41,6 +45,9 @@ Expected output:
 ```text
 Operator key: SHA256:<operator-key-fingerprint>
 Controller host key: SHA256:<controller-host-key>
+Compare it with the web interface or 'wyrwood controller host-key'.
+Accept this controller? [y/N] y
+Controller host key: SHA256:<controller-host-key>
 Status: pending
 Approve this key on the Operator keys screen of the controller web interface,
 and set its grant.
@@ -48,9 +55,11 @@ and set its grant.
 
 Now we open **Operator keys** in the controller web interface, confirm the
 fingerprint matches, select `<agent-name>` (the connected agent's hostname
-shown on **Agents**) under **Agents**, enter `tutorial-kv` under **Policies**,
-select **Read**, **Bind**, and **Policy write**, and click **Approve key**. For
-how grants bound a key's reach, see
+shown on **Agents**) under **Agents**, enter `tutorial-kv` in **Other policy
+names** under **Policies**, leave **Read policies and bindings** checked and
+also check **Create, change, and remove bindings** and **Create and change
+policies** under **Actions**, and click **Approve key**. For how grants bound a
+key's reach, see
 [Integration architecture and wire model](integration-model.md).
 
 We verify the approved grant from the command line:
