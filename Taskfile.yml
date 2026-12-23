@@ -155,6 +155,16 @@ tasks:
     cmds:
       - docs/demo/record.sh --screenshots
 
+  docs:generate:
+    desc: Regenerate published schema copies and reference documentation
+    cmds:
+      - go run ./scripts/docgen
+
+  docs:generate:check:
+    desc: Verify generated schemas, reference pages, and downloadable examples
+    cmds:
+      - go run ./scripts/docgen --check
+
   docs:media:check:
     desc: Check screenshot freshness and local user documentation links
     cmds:
@@ -164,6 +174,7 @@ tasks:
   docs:check:
     desc: Lint repository artifacts
     cmds:
+      - task: docs:generate:check
       - task: docs:media:check
       - rumdl check .
       - ryl check . --markdown

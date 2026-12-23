@@ -1,0 +1,11 @@
+{
+  "time": "2026-12-23T06:00:00Z",
+  "operation": "binding-created",
+  "outcome": "ok",
+  "latency-ns": 1450000,
+  "agent": "docker-host-1",
+  "binding": "b-teal-api",
+  "container-key": "compose:teal/api",
+  "policy": "teal-devcontainer",
+  "operator": "operator-1"
+}

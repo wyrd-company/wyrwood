@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "type": "hello",
+  "agent-version": "0.7.2",
+  "allow-recreate": false,
+  "assignable-groups": {
+    "any": false,
+    "groups": [
+      {
+        "gid": 1000,
+        "name": "app"
+      }
+    ]
+  }
+}
