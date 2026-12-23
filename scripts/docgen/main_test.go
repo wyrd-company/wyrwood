@@ -203,16 +203,25 @@ func TestGenerateCheckAndDriftGuards(t *testing.T) {
 		t.Fatalf("restore provisioning ACL: %v", err)
 	}
 
-	// Pipe escaping guard: generated regex pipes must be escaped once, not twice.
+	// Pipe escaping and protocol constraint guards.
 	protoDoc, err := os.ReadFile(filepath.Join(tmp, "docs/user/agent-controller-protocol-reference.md"))
 	if err != nil {
 		t.Fatalf("read protocol reference: %v", err)
 	}
-	if strings.Contains(string(protoDoc), `\\|`) {
+	protoText := string(protoDoc)
+	if strings.Contains(protoText, `\\|`) {
 		t.Fatal("generated protocol reference contains double-escaped pipe separator")
 	}
-	if !strings.Contains(string(protoDoc), "pattern `^[0-9]+(m\\|h)$`") {
-		t.Fatal("generated protocol reference missing single-escaped duration pattern")
+	for _, want := range []string{
+		"pattern `^[0-9]+(m\\|h)$`",
+		"| `bindings[].directory` | `$ref` (`directory-name`) | no | - | forbidden when `key.kind` is `name` |",
+		"| `failed-items` | array of `string` | no | - | items: one of `mount`, `env`, `access-group`, `consumer-directory`, `socket-access`, `recreate-not-allowed` |",
+		"| `consumers[].sockets` | array of `string` (enum) | no | - | items: one of `vault.sock`, `ssh-agent.sock` |",
+		"| `consumers[].failed` | `$ref` (`contract-result/properties/failed-items/items`) | no | - | one of `mount`, `env`, `access-group`, `consumer-directory`, `socket-access`, `recreate-not-allowed` |",
+	} {
+		if !strings.Contains(protoText, want) {
+			t.Fatalf("generated protocol reference missing expected constraint row %q", want)
+		}
 	}
 
 	// Clean state passes again.

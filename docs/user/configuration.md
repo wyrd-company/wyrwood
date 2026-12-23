@@ -48,7 +48,7 @@ are rejected at every object level.
 | `local-agent` | `object` | no | - | - |
 | `local-agent.enabled` | `boolean` | no | `false` | - |
 | `oidc` | `object` | yes | - | - |
-| `oidc.allowed-groups` | array of `string` | yes | - | min items 1; unique items |
+| `oidc.allowed-groups` | array of `string` | yes | - | min items 1; unique items; items: min length 1 |
 | `oidc.client-id` | `string` | yes | - | - |
 | `oidc.client-secret-file` | `string` | yes | - | - |
 | `oidc.groups-claim` | `string` | no | `"groups"` | - |
@@ -64,7 +64,7 @@ are rejected at every object level.
 | `openbao.ca-file` | `string` | no | - | - |
 | `openbao.namespace` | `string` | no | - | - |
 | `openbao.secret-mounts` | array of `object` | no | `[]` | unique items |
-| `openbao.secret-mounts[].path` | `string` | yes | - | pattern `^[A-Za-z0-9_.-]+$` |
+| `openbao.secret-mounts[].path` | `string` | yes | - | pattern `^[A-Za-z0-9_.-]+$`; not `.`, pattern `\.\.`, one of `sys`, `auth`, `identity`, `cubbyhole`, `audit` |
 | `openbao.secret-mounts[].type` | `string` (enum) | yes | - | one of `kv-v2`, `other` |
 | `openbao.ssh-mount` | `string` | no | `"ssh"` | - |
 | `openbao.transit-mount` | `string` | no | `"transit"` | - |
