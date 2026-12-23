@@ -1,0 +1,28 @@
+{
+  "name": "teal-devcontainer",
+  "revision": 1,
+  "openbao": {
+    "agent-token-renewal": true,
+    "policy": "path \"kv/data/teams/teal/*\" {\n  capabilities = [\"read\"]\n}\npath \"transit/sign/teal-github\" {\n  capabilities = [\"update\"]\n}\npath \"transit/keys/teal-github\" {\n  capabilities = [\"read\"]\n}\n"
+  },
+  "ssh": {
+    "transit-keys": [
+      "teal-github"
+    ],
+    "ca-roles": [
+      "homelab"
+    ],
+    "not-forwardable": {
+      "transit-keys": [
+        "teal-github"
+      ]
+    }
+  },
+  "contract": {
+    "mount-target": "/run/wyrwood",
+    "env": {
+      "SSH_AUTH_SOCK": "{mount-target}/ssh-agent.sock",
+      "VAULT_ADDR": "unix://{mount-target}/vault.sock"
+    }
+  }
+}

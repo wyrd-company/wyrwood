@@ -41,6 +41,18 @@ assets:
   - assets/emblem-light.svg
   - assets/emblem-dark.svg
   - assets/icon.svg
+  - schemas/agent-configuration.schema.json
+  - schemas/controller-configuration.schema.json
+  - schemas/policy.schema.json
+  - schemas/agent-controller-message.schema.json
+  - schemas/operational-event.schema.json
+  - examples/agent.yml
+  - examples/controller.yml
+  - examples/policy.json
+  - examples/agent-controller-hello.json
+  - examples/agent-controller-policy-set.json
+  - examples/operational-event.json
+  - examples/openbao-admin-provisioning-acl.hcl
 products:
   wyrwood:
     name: wyrwood
@@ -178,3 +190,27 @@ products:
           - method: aur
             os: [ linux ]
             command: paru -S wyrwood-bin
+    nav:
+      - section: Users
+        groups:
+          - group: Tutorials
+            pages: [ getting-started ]
+          - group: How-to guides
+            pages: [ install, operations ]
+          - group: Explanation
+            pages: [ overview, policies-and-contracts ]
+          - group: References
+            pages: [ configuration, policy-reference, cli-reference ]
+      - section: Developers
+        groups:
+          - group: Tutorials
+            pages: [ developer-tutorial ]
+          - group: How-to guides
+            pages: [ developer-guides ]
+          - group: Explanation
+            pages: [ integration-model ]
+          - group: References
+            pages:
+              - operator-go-reference
+              - agent-controller-protocol-reference
+              - operational-events-reference

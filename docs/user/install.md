@@ -1,5 +1,5 @@
 ---
-title: Installation
+title: Install and upgrade Wyrwood
 order: 2
 product: wyrwood
 install: true
@@ -21,9 +21,9 @@ secret identifier and the client secret are read from mounted files.
 ### OpenBao
 
 Create the namespace and its mounts with an OpenBao administrator token.
-[Policies and contracts](configuration.md#openbao-namespace) explains why the
-namespace is required and gives the controller policy; save it as
-`controller.hcl`.
+[Policies, bindings, and contracts](policies-and-contracts.md#openbao-namespace)
+explains why the namespace is required and gives the controller policy; save it
+as `controller.hcl`.
 
 ```bash
 bao namespace create wyrwood
@@ -263,7 +263,8 @@ sudo systemctl restart wyrwood-agent
 ```
 
 Members of this host group who can reach the sockets can use the binding's
-OpenBao and SSH permissions. See [Access group](configuration.md#access-group).
+OpenBao and SSH permissions. See
+[Access group](policies-and-contracts.md#access-group).
 
 ### Start the agent
 
@@ -281,9 +282,10 @@ boot, run `sudo systemctl disable wyrwood-agent`.
 ## Upgrade order
 
 Use a stopped rollout. Finish active recreations before stopping agents. Resolve
-an interrupted recreation with the [recovery
-procedure](configuration.md#contract-enforcement) before continuing. Secret and
-signing socket access is unavailable while an agent is stopped.
+an interrupted recreation with the
+[recovery procedure](policies-and-contracts.md#contract-enforcement) before
+continuing. Secret and signing socket access is unavailable while an agent is
+stopped.
 
 1. Stop every agent:
 

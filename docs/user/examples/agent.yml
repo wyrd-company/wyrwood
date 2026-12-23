@@ -1,0 +1,13 @@
+controller:
+  url: ssh://controller.example.internal:2222
+engine:
+  socket: /var/run/docker.sock
+  proxy-socket: /run/wyrwood-engine/engine.sock
+  allow-recreate: false
+consumers:
+  root: /run/wyrwood/containers
+timeouts:
+  engine: 10s
+  controller: 10s
+  openbao: 10s
+  sign: 30s
