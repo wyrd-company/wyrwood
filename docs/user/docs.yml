@@ -56,8 +56,8 @@ assets:
 products:
   wyrwood:
     name: wyrwood
-    version: 0.7.1
-    docs-version: 0.1.6
+    version: 0.7.2
+    docs-version: 0.1.7
     tagline: OpenBao-backed secrets and signing for containers, with nothing stored inside.
     blurb: >-
       A controller that owns policy and an agent on each Docker host that gives
