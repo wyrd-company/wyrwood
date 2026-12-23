@@ -2,7 +2,7 @@
 # relationships:
 #   verifies: overview
 # ---
-"""Exercise freshness and link failures without Docker or a browser."""
+"""Exercise freshness, publication link, design-link, and asset-use checks without Docker."""
 import contextlib
 import importlib.util
 import io
@@ -16,17 +16,50 @@ spec = importlib.util.spec_from_file_location('media_check', Path(__file__).with
 check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check)
 
+BASE_MANIFEST = """schemaVersion: 1
+assets:
+  - assets/web-example.png
+  - assets/logo.svg
+  - schemas/sample.schema.json
+products:
+  wyrwood:
+    name: wyrwood
+    logo: assets/logo.svg
+    media:
+      - src: assets/web-example.png
+        caption: Example UI.
+    nav:
+      - section: Users
+        groups:
+          - group: Explanation
+            pages: [ overview ]
+"""
+
+BASE_PAGE = """---
+title: Overview
+product: wyrwood
+---
+
+## Overview
+
+![UI](assets/web-example.png)
+[Start](#overview)
+[Schema](schemas/sample.schema.json)
+"""
+
 
 class MediaCheckTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for directory in ('docs/demo', 'docs/user/assets', 'internal/web/frontend/src'):
+        for directory in ('docs/demo', 'docs/user/assets', 'docs/user/schemas', 'internal/web/frontend/src'):
             (self.root / directory).mkdir(parents=True)
-        (self.root / 'docs/user/overview.md').write_text('# Overview\n![UI](assets/web-example.png)\n[Start](#overview)\n')
-        (self.root / 'docs/user/docs.yml').write_text('assets:\n  - assets/web-example.png\n')
+        (self.root / 'docs/user/overview.md').write_text(BASE_PAGE)
+        (self.root / 'docs/user/docs.yml').write_text(BASE_MANIFEST)
         (self.root / 'docs/user/assets/web-example.png').write_bytes(b'\x89PNG\r\n\x1a\nfixture')
+        (self.root / 'docs/user/assets/logo.svg').write_text('<svg viewBox="0 0 10 10"></svg>')
+        (self.root / 'docs/user/schemas/sample.schema.json').write_text('{"type": "object"}\n')
         self.source = self.root / 'internal/web/frontend/src/app.tsx'
         self.source.write_text('original')
         self.addCleanup(patch.stopall)
@@ -35,8 +68,11 @@ class MediaCheckTest(unittest.TestCase):
         self.assertEqual(self.run_check('--record'), 0)
 
     def run_check(self, *args):
-        with patch.object(sys, 'argv', ['check.py', *args]), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            return check.main()
+        stderr = io.StringIO()
+        with patch.object(sys, 'argv', ['check.py', *args]), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
+            code = check.main()
+        self.last_stderr = stderr.getvalue()
+        return code
 
     def test_record_and_unchanged_check(self):
         self.assertEqual(self.run_check(), 0)
@@ -73,11 +109,66 @@ class MediaCheckTest(unittest.TestCase):
     def test_broken_link_anchor_and_manifest(self):
         page = self.root / 'docs/user/overview.md'
         for content in ('[Missing](absent.md)', '[Missing](#absent)'):
-            page.write_text(content)
+            page.write_text(BASE_PAGE + '\n' + content + '\n')
             self.assertEqual(self.run_check('--record'), 1)
-        page.write_text('# Overview')
-        (self.root / 'docs/user/docs.yml').write_text('assets:\n  - assets/absent.png')
+        page.write_text(BASE_PAGE)
+        (self.root / 'docs/user/docs.yml').write_text(
+            BASE_MANIFEST.replace(
+                '  - assets/web-example.png\n',
+                '  - assets/web-example.png\n  - assets/absent.png\n',
+            )
+        )
         self.assertEqual(self.run_check('--record'), 1)
+
+    def test_rejects_design_document_links(self):
+        page = self.root / 'docs/user/overview.md'
+        for bad in (
+            '[Design](https://github.com/wyrd-company/wyrwood/blob/main/docs/technical-designs/openbao-admin-access.yml)',
+            '[Spec](../specifications/policy.yml)',
+        ):
+            page.write_text(BASE_PAGE + '\n' + bad + '\n')
+            self.assertEqual(self.run_check(), 1, bad)
+            self.assertTrue(
+                'private design document' in self.last_stderr or 'escapes published docs' in self.last_stderr,
+                self.last_stderr,
+            )
+
+    def test_rejects_unused_listed_asset_and_dropped_sole_link(self):
+        # 1. Listed-but-unused asset must fail.
+        unused = self.root / 'docs/user/schemas/unused.schema.json'
+        unused.write_text('{}\n')
+        manifest = self.root / 'docs/user/docs.yml'
+        manifest.write_text(
+            BASE_MANIFEST.replace(
+                '  - schemas/sample.schema.json\n',
+                '  - schemas/sample.schema.json\n  - schemas/unused.schema.json\n',
+            )
+        )
+        self.assertEqual(self.run_check(), 1)
+        self.assertIn('unused.schema.json', self.last_stderr)
+        manifest.write_text(BASE_MANIFEST)
+        unused.unlink()
+
+        # 2. Removing the sole owning-page link to an asset not named by a product field must fail.
+        page = self.root / 'docs/user/overview.md'
+        page.write_text(BASE_PAGE.replace('[Schema](schemas/sample.schema.json)\n', ''))
+        self.assertEqual(self.run_check(), 1)
+        self.assertIn('sample.schema.json', self.last_stderr)
+
+    def test_rejects_unlisted_linked_asset_and_missing_nav(self):
+        extra = self.root / 'docs/user/schemas/unlisted.json'
+        extra.write_text('{}\n')
+        page = self.root / 'docs/user/overview.md'
+        page.write_text(BASE_PAGE + '\n[Unlisted](schemas/unlisted.json)\n')
+        self.assertEqual(self.run_check(), 1)
+        self.assertIn('absent from docs.yml assets', self.last_stderr)
+        page.write_text(BASE_PAGE)
+        extra.unlink()
+
+        orphan = self.root / 'docs/user/orphan.md'
+        orphan.write_text('---\ntitle: Orphan\nproduct: wyrwood\n---\n\n## Orphan\n')
+        self.assertEqual(self.run_check(), 1)
+        self.assertIn('missing from nav', self.last_stderr)
 
 
 if __name__ == '__main__':
