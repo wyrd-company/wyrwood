@@ -1,6 +1,6 @@
 {
   "inputs": {
-    "docs/demo/check.py": "21f77e72f873aa9df7a994dbe280489f7b4274544cc4eae734b9fc4f358784c0",
+    "docs/demo/check.py": "59de418a9062410b6a0ab00406f0db3fcc36e69a0b011a6ce2875b54eb959325",
     "docs/demo/phone.sh": "a2f608b89cb5b502707f895fbc3cc25d9e4ad98a0164acb24168871c6aeada94",
     "docs/demo/record.sh": "63b8dd79fb1d9bfce69071c9aaacca58584e137d7044ebff5b549ea4a3eb25b9",
     "docs/demo/stack.sh": "2e0394f07d8defae48bf4b819eaa6f0e74387f593df223d1021972e1d0e92543",
@@ -84,9 +84,9 @@
     "internal/web/web.go": "b68c136f96023d72e5d71a108058d5df610648ba8f2311f17f6e445789db8fd2"
   },
   "screenshots": {
-    "docs/user/assets/web-account-menu.png": "28fe8a98437d01331171e6f4321d5f3e769e9070ac30d60b5784163b24eaaf6f",
+    "docs/user/assets/web-account-menu.png": "55747dd103eac50ed7cf0b429446e7cda01ce216569698c5f58dcdd3ae4e4639",
     "docs/user/assets/web-add-binding.png": "3a94c146c7b3bc3d7dd27431950bd6ecf7f4abad2fd074947f42c643b4b59f05",
-    "docs/user/assets/web-agents.png": "455b36879108fc679086b0f8598ff9d3ab73b79c6359b59d1ed11dbfeddf430b",
+    "docs/user/assets/web-agents.png": "d7d30a9c9c1adcd9e8b61dd299e90c75236adef6d7ba5651be8929487353b2b2",
     "docs/user/assets/web-bind-effective.png": "327c074c7aeba297a6b2d9872e3267f65c2f3ecd51d68c6a3d97e18d6dc7c4eb",
     "docs/user/assets/web-bind-settings.png": "7c31350533c6e14d1359d43cbce25947d54f5bb1952f7e1cabf486cab3fc70d8",
     "docs/user/assets/web-bind-typed.png": "a9ab02d23f01ebffc0dec601b3b33799fbd7bf7fd8bebccc7bc9e09724a292f9",
@@ -96,14 +96,14 @@
     "docs/user/assets/web-binding-effective.png": "e29e61277660bef94d6814d7842aa4a1ce0630bb2a3e12fc2ccac77e3e7afa15",
     "docs/user/assets/web-binding-policies.png": "67351db17a3dba34f1d2dba2e8750b4e0439733abb327f22ef409fab7332c7b1",
     "docs/user/assets/web-binding-settings.png": "26f8232e452d0147a73dbc92237294fb716b13b7f31f26b4684e26d70eec72f6",
-    "docs/user/assets/web-binding.png": "4bff330a2f0ff02d54baf6adf5ce65f6e8318ef0aec0caeb6ccfd56a9a36a354",
+    "docs/user/assets/web-binding.png": "5fbf0512d16374d5626d4427441e59d53e147cefbfb40da58d97334112f9c566",
     "docs/user/assets/web-bindings.png": "e7323545f659c87fb898ddc36566996db9284d8dde6cbaed77dfab747fd4e307",
     "docs/user/assets/web-container-setup.png": "6688b866864818cb38489207fc9b7c31c733039ec1335226f32f9b60b31aa613",
-    "docs/user/assets/web-events-grant.png": "0752130dca0f42c2fd5706387dbf3312ad5ed4e816f1cb0cd95d593450b15dec",
-    "docs/user/assets/web-events.png": "7c803164b0765a64845a5de6f52fd3644cd6a17a74de850861b9088448259ded",
-    "docs/user/assets/web-keys.png": "047a1da6aeb66a30f41920c1b64a1d27dcce2bd796486751b11183c9daf4667a",
-    "docs/user/assets/web-operator-key-grant.png": "3376bdc4b95968a9a5e4e83384ac36d324d58e8d679f999061becb2f57401945",
-    "docs/user/assets/web-operator-keys.png": "633fceea16c1ecd8bf0fb2a3c4e623266248782dd603adedc427c46d1e8d8ac1",
+    "docs/user/assets/web-events-grant.png": "d0f5a93d3e9bd5e724dd7f150f78b804182c44cda13139d81117165341e64a1f",
+    "docs/user/assets/web-events.png": "0b18d66f57e8cd03180a848b14cb88cbc66071977ecd908ad7856099d1d53c58",
+    "docs/user/assets/web-keys.png": "e4546dbc04f1cb2e553bdf981fb6eda7cdced1ad443244acb25de19cf664a72e",
+    "docs/user/assets/web-operator-key-grant.png": "df820f42cc2ad283b97752a78cbf30f452d842ad0727dc8890961497150e6ece",
+    "docs/user/assets/web-operator-keys.png": "5ad86285c43c613e1addb52292c312748a0897d5578beb489bcfc497fdbdcb79",
     "docs/user/assets/web-phone-menu.png": "c8cdddda5542672d92e61f4596681c9cde0a416c078fa130846511712e6d4779",
     "docs/user/assets/web-policy-bindings.png": "1c969fccc3da2dcfdd3d920a6b219c342a7300db06cea91568cef439f3cb7d94",
     "docs/user/assets/web-policy-contract.png": "cc4312eac41ace501ac6e18fb520ee4c33232ae1fb5bed79a6db7f0523ea0668",
@@ -115,6 +115,6 @@
     "docs/user/assets/web-policy.png": "cc02bae03f5c70283203336d1e446ceb1bc6d8bfa54c55e155f56d2d46795233",
     "docs/user/assets/web-security.png": "0d991caea20def96310e833d245199449f2bad7698c7752b7cc4708186681327",
     "docs/user/assets/web-settings.png": "694f03ea3b4f2b76326177ec2618d2deb133d5da55907dc2a0aa0096675150e3",
-    "docs/user/assets/web-versions.png": "aa6513a52304565043bfc27ce474d01ecb9ff081da956a7c5fcff8dfb8073a0b"
+    "docs/user/assets/web-versions.png": "4d75a9eb83e5be79471a4d2a312d592a115b3ca6ad01735ed2e25bc909aff3bb"
   }
 }
