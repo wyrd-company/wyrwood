@@ -77,9 +77,11 @@ go get github.com/wyrd-company/wyrwood/operator@latest
 Next, we write `main.go` to load our saved login profile, put a policy, bind a
 fresh container name `tutorial-app` on `sample-host` (distinct from the `app`
 container used in [Getting started](getting-started.md)), and print its
-readiness. Leaving `tutorial-app` absent on `sample-host` produces the
-`waiting` readiness state below while the agent prepares its consumer
-directory:
+readiness. We omit `AccessGroup` so the binding uses owner-only access on any
+approved agent; for non-root containers that need a reported host GID, see
+[Access group](policies-and-contracts.md#access-group). Leaving `tutorial-app`
+absent on `sample-host` produces the `waiting` readiness state below while the
+agent prepares its consumer directory:
 
 ```go
 package main
@@ -126,12 +128,10 @@ func main() {
 	}
 	fmt.Printf("policy %s revision %d\n", saved.Name, saved.Revision)
 
-	group := uint32(1000)
 	bound, err := client.Bind(ctx, operator.BindRequest{
 		Agent:    "sample-host",
 		Key:      operator.Key{Kind: operator.KeyName, Value: "tutorial-app"},
 		Policies: []string{"tutorial-kv"},
-		Settings: operator.Settings{AccessGroup: &group},
 	})
 	if err != nil {
 		log.Fatal(err)
