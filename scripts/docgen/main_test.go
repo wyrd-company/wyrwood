@@ -182,6 +182,39 @@ func TestGenerateCheckAndDriftGuards(t *testing.T) {
 		t.Fatalf("restore agent.yml: %v", err)
 	}
 
+	// Provisioning ACL contract guard: empty file or missing capability must fail.
+	aclPath := filepath.Join(tmp, "docs/user/examples/openbao-admin-provisioning-acl.hcl")
+	origACL, err := os.ReadFile(aclPath)
+	if err != nil {
+		t.Fatalf("read provisioning ACL: %v", err)
+	}
+	for name, bad := range map[string]string{
+		"empty":        "# Empty provisioning policy\n",
+		"missing sudo": strings.Replace(string(origACL), `"sudo"`, `"read"`, 1),
+	} {
+		if err := os.WriteFile(aclPath, []byte(bad), 0o644); err != nil {
+			t.Fatalf("write bad ACL (%s): %v", name, err)
+		}
+		if err := run(tmp, true); err == nil {
+			t.Fatalf("expected check to fail on invalid provisioning ACL (%s)", name)
+		}
+	}
+	if err := os.WriteFile(aclPath, origACL, 0o644); err != nil {
+		t.Fatalf("restore provisioning ACL: %v", err)
+	}
+
+	// Pipe escaping guard: generated regex pipes must be escaped once, not twice.
+	protoDoc, err := os.ReadFile(filepath.Join(tmp, "docs/user/agent-controller-protocol-reference.md"))
+	if err != nil {
+		t.Fatalf("read protocol reference: %v", err)
+	}
+	if strings.Contains(string(protoDoc), `\\|`) {
+		t.Fatal("generated protocol reference contains double-escaped pipe separator")
+	}
+	if !strings.Contains(string(protoDoc), "pattern `^[0-9]+(m\\|h)$`") {
+		t.Fatal("generated protocol reference missing single-escaped duration pattern")
+	}
+
 	// Clean state passes again.
 	if err := run(tmp, true); err != nil {
 		t.Fatalf("final check failed: %v", err)

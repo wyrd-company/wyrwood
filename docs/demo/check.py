@@ -36,7 +36,20 @@ PRIVATE_URL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-LINK_PATTERN = re.compile(r'!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
+INLINE_LINK_PATTERN = re.compile(
+    r'!?\[[^\]]*\]\((?:<([^>\n]+)>|([^)\s]+))(?:\s+(?:"[^"]*"|\'[^\']*\'|\([^)]*\)))?\)'
+)
+REF_DEF_PATTERN = re.compile(
+    r'^\s{0,3}\[([^\]]+)\]:\s*(?:<([^>\n]+)>|(\S+))',
+    re.MULTILINE,
+)
+AUTOLINK_PATTERN = re.compile(r'<((?:https?|mailto|ftp):[^>\s]+)>', re.IGNORECASE)
+HTML_ATTR_PATTERN = re.compile(
+    r'<(?:a|img|source|link)\b[^>]*?\b(?:href|src)\s*=\s*(?:"([^"]+)"|\'([^\']+)\'|([^\s"\'=<>`]+))',
+    re.IGNORECASE,
+)
+BARE_URL_PATTERN = re.compile(r'(?<![<("\'])\bhttps?://[^\s<>()\[\]"\']+', re.IGNORECASE)
+CODE_SPAN_PATTERN = re.compile(r'(`+)(?:(?!\1).)*?\1')
 FENCE_PATTERN = re.compile(r'^(```+|~~~+)')
 
 
@@ -82,6 +95,37 @@ def strip_fenced_code(text):
         else:
             out.append(line)
     return '\n'.join(out)
+
+
+def strip_code_spans(text):
+    """Remove inline code spans so code literals are not mistaken for links."""
+    return CODE_SPAN_PATTERN.sub('', text)
+
+
+def extract_targets(markdown_body):
+    """Return every rendered link/media target across inline, reference, autolink, bare URL, and raw HTML forms."""
+    scanned = strip_code_spans(strip_fenced_code(markdown_body))
+    targets = []
+    seen = set()
+
+    def add(raw):
+        target = raw.strip()
+        if not target or target in seen:
+            return
+        seen.add(target)
+        targets.append(target)
+
+    for angle, bare in INLINE_LINK_PATTERN.findall(scanned):
+        add(angle or bare)
+    for _label, angle, bare in REF_DEF_PATTERN.findall(scanned):
+        add(angle or bare)
+    for url in AUTOLINK_PATTERN.findall(scanned):
+        add(url)
+    for dq, sq, unq in HTML_ATTR_PATTERN.findall(scanned):
+        add(dq or sq or unq)
+    for url in BARE_URL_PATTERN.findall(scanned):
+        add(url.rstrip('.,;:!?'))
+    return targets
 
 
 def parse_front_matter(text):
@@ -241,8 +285,7 @@ def link_errors():
             product_pages.setdefault(product_key, []).append(page)
         owning_root = product_docs_root(user_root, product_key) if product_key else user_root
 
-        scanned = strip_fenced_code(body)
-        for target in LINK_PATTERN.findall(scanned):
+        for target in extract_targets(body):
             url = urlsplit(target)
             if url.scheme or url.netloc:
                 if PRIVATE_URL_PATTERN.search(unquote(url.path)):

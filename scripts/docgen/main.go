@@ -394,10 +394,47 @@ func validateExamples(root string) error {
 	if err != nil {
 		return fmt.Errorf("read openbao-admin-provisioning-acl.hcl: %w", err)
 	}
-	if _, err := hcl.Parse(string(aclBytes)); err != nil {
-		return fmt.Errorf("examples/openbao-admin-provisioning-acl.hcl HCL parse failed: %w", err)
+	if err := validateProvisioningACL(string(aclBytes)); err != nil {
+		return fmt.Errorf("examples/openbao-admin-provisioning-acl.hcl validation failed: %w", err)
 	}
 
+	return nil
+}
+
+var requiredProvisioningACL = map[string][]string{
+	"sys/mounts":                       {"read"},
+	"sys/capabilities-self":            {"update"},
+	"sys/auth/admin-oidc":              {"delete", "read", "sudo", "update"},
+	"sys/auth/admin-oidc/tune":         {"read", "sudo", "update"},
+	"auth/admin-oidc/config":           {"create", "read", "update"},
+	"auth/admin-oidc/role":             {"list"},
+	"auth/admin-oidc/role/admin":       {"create", "delete", "read", "update"},
+	"sys/policies/acl/namespace-admin": {"create", "delete", "read", "update"},
+}
+
+func validateProvisioningACL(source string) error {
+	var parsed struct {
+		Path map[string]struct {
+			Capabilities []string `hcl:"capabilities"`
+		} `hcl:"path"`
+	}
+	if err := hcl.Decode(&parsed, source); err != nil {
+		return fmt.Errorf("parse HCL: %w", err)
+	}
+	if len(parsed.Path) != len(requiredProvisioningACL) {
+		return fmt.Errorf("expected %d path rules, got %d", len(requiredProvisioningACL), len(parsed.Path))
+	}
+	for reqPath, reqCaps := range requiredProvisioningACL {
+		rule, ok := parsed.Path[reqPath]
+		if !ok {
+			return fmt.Errorf("missing required path %q", reqPath)
+		}
+		got := append([]string(nil), rule.Capabilities...)
+		sort.Strings(got)
+		if !reflect.DeepEqual(got, reqCaps) {
+			return fmt.Errorf("path %q capabilities = %v, want %v", reqPath, got, reqCaps)
+		}
+	}
 	return nil
 }
 
@@ -529,7 +566,7 @@ func schemaConstraintsLabel(sub map[string]any) string {
 		parts = append(parts, fmt.Sprintf("format `%s`", formatVal))
 	}
 	if pattern, ok := sub["pattern"].(string); ok {
-		parts = append(parts, fmt.Sprintf("pattern `%s`", escapePipe(pattern)))
+		parts = append(parts, fmt.Sprintf("pattern `%s`", pattern))
 	}
 	if enumVals, ok := sub["enum"].([]any); ok {
 		if len(enumVals) <= 8 {
@@ -568,7 +605,7 @@ func schemaConstraintsLabel(sub map[string]any) string {
 	}
 	if pn, ok := sub["propertyNames"].(map[string]any); ok {
 		if p, ok := pn["pattern"].(string); ok {
-			parts = append(parts, fmt.Sprintf("keys match `%s`", escapePipe(p)))
+			parts = append(parts, fmt.Sprintf("keys match `%s`", p))
 		}
 		if ml, ok := pn["maxLength"]; ok {
 			parts = append(parts, fmt.Sprintf("key max length %v", ml))
@@ -583,7 +620,7 @@ func schemaConstraintsLabel(sub map[string]any) string {
 			apParts = append(apParts, fmt.Sprintf("max length %v", ml))
 		}
 		if p, ok := ap["pattern"].(string); ok {
-			apParts = append(apParts, fmt.Sprintf("pattern `%s`", escapePipe(p)))
+			apParts = append(apParts, fmt.Sprintf("pattern `%s`", p))
 		}
 		if len(apParts) > 0 {
 			parts = append(parts, "values: "+strings.Join(apParts, ", "))
