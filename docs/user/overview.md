@@ -1,6 +1,6 @@
 ---
-title: Overview
-order: 1
+title: How Wyrwood works
+order: 4
 product: wyrwood
 relationships:
   references:
@@ -17,8 +17,9 @@ The controller's **web interface is the primary interface**. Sign in through
 your identity provider to approve agents, manage policies, bind containers,
 and inspect events. The CLI enrolls and operates each host's agent and
 provides diagnostics for automation. Start with the illustrated
-[Getting started](getting-started.md) guide, then use
-[Operations and command reference](operations.md) for both interfaces.
+[Getting started](getting-started.md) tutorial, then use
+[Operate Wyrwood](operations.md) for daily tasks and
+[Command-line reference](cli-reference.md) for command flags and exit statuses.
 
 ![Wyrwood web interface and command-line demo](assets/demo.gif)
 
@@ -63,3 +64,7 @@ tokens, secret values, signatures, payloads, paths, or raw upstream errors.
 
 The agent supports Linux hosts with Docker Engine. The controller runs
 anywhere a container can reach OpenBao and accept SSH connections from agents.
+For policy composition, access groups, and OpenBao namespace isolation, see
+[Policies, bindings, and contracts](policies-and-contracts.md). For programmatic
+integrations and schemas, see
+[Integration architecture and wire model](integration-model.md).

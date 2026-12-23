@@ -1,6 +1,6 @@
 ---
 title: Getting started
-order: 3
+order: 1
 product: wyrwood
 relationships:
   references:
@@ -9,9 +9,12 @@ relationships:
     - container-contract
 ---
 
-This walk-through enrolls one host, writes one policy, and binds one
+In this tutorial, we enroll one host agent, create one policy, bind one
+synthetic container, and verify both `vault.sock` and `ssh-agent.sock` inside the
 container. Use the controller web interface for policy and binding changes;
-run the host and container commands where indicated.
+run the host and container commands where indicated. For background on how the
+controller, agent, and sockets fit together, see
+[How Wyrwood works](overview.md).
 
 ## Enroll the agent
 
@@ -67,8 +70,8 @@ that OpenBao accepts the policy. A policy has three parts:
 When binding, choose **Access group** from the groups reported by the running
 host agent. The container processes must retain that numeric GID as a primary
 or supplementary group. A capable agent also offers a custom numeric GID.
-See [Access group](configuration.md#access-group) for stale reports and host
-group changes. Leave binding enforcement at `report` unless you want one
+See [Access group](policies-and-contracts.md#access-group) for stale reports and
+host group changes. Leave binding enforcement at `report` unless you want one
 recreate with the mount applied on first bind. Preview the effective policy
 before saving. TTL, access group, and enforcement are binding settings.
 
@@ -89,7 +92,8 @@ Replace `<host-group-name>` with the host group name for GID 1000. Create a
 host group with that GID first if none exists. Use a separate group from
 `docker`; the agent has no direct Docker access. Members of the access group
 who can reach these sockets can use the
-binding's OpenBao and SSH permissions. See [Access group](configuration.md#access-group).
+binding's OpenBao and SSH permissions. See
+[Access group](policies-and-contracts.md#access-group).
 
 After you bind a container, the policy's **Bindings** tab lists the binding. A
 binding stays on that list, marked `Not reported`, when its
@@ -201,7 +205,8 @@ reuse its consumer directory. Use the existing container's Docker name in both
 
 ## Use the sockets
 
-Inside the container:
+Inside the container, we verify that both sockets work with no stored token or
+private key:
 
 ```bash
 bao kv get kv/teams/teal/example
@@ -209,6 +214,37 @@ ssh-add -L
 git -c core.sshCommand=ssh push
 ```
 
+Expected output for the secret read and SSH identity list:
+
+```text
+=== Secret Path ===
+kv/data/teams/teal/example
+
+======= Data =======
+Key      Value
+---      -----
+value    teal-example-value
+```
+
+```text
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA... teal-github
+```
+
 The first command carries the container's token without the container ever
 seeing it. The second lists the Transit key. The third signs the push in
 OpenBao.
+
+## What we built and where to go next
+
+We enrolled a host agent, saved a policy with OpenBao and SSH grants, bound a
+container, and verified live secret and signing requests through its mounted
+socket directory.
+
+Next steps:
+
+- Use [Operate Wyrwood](operations.md) for daily operations, policy renames and
+  deletes, operator keys, and OpenBao namespace admin access.
+- Read [Policies, bindings, and contracts](policies-and-contracts.md) to
+  understand policy composition, per-binding values, and token lifetimes.
+- Consult [Configuration reference](configuration.md) and
+  [Command-line reference](cli-reference.md) when scripting or tuning settings.

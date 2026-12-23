@@ -1,0 +1,54 @@
+{
+  "version": 2,
+  "type": "policy-set",
+  "openbao": {
+    "address": "https://openbao.example.internal:8200",
+    "namespace": "wyrwood",
+    "transit-mount": "transit",
+    "ssh-mount": "ssh"
+  },
+  "bindings": [
+    {
+      "binding": "b-teal-api",
+      "key": {
+        "kind": "compose",
+        "value": "teal/api"
+      },
+      "directory": "teal-api",
+      "assignment": "a-0001",
+      "policy": {
+        "sources": [
+          {
+            "name": "teal-devcontainer",
+            "revision": 1,
+            "hcl": "path \"kv/data/teams/teal/*\" { capabilities = [\"read\"] }"
+          }
+        ],
+        "openbao": {
+          "policy": "path \"kv/data/teams/teal/*\" { capabilities = [\"read\"] }",
+          "agent-token-renewal": true
+        },
+        "ssh": {
+          "transit-keys": [
+            "teal-github"
+          ]
+        },
+        "contract": {
+          "mount-target": "/run/wyrwood",
+          "env": {
+            "SSH_AUTH_SOCK": "/run/wyrwood/ssh-agent.sock",
+            "VAULT_ADDR": "unix:///run/wyrwood/vault.sock"
+          },
+          "access-group": 1000,
+          "enforcement": "report"
+        },
+        "settings": {
+          "token-ttl": "1h",
+          "token-max-ttl": "8h",
+          "access-group": 1000,
+          "enforcement": "report"
+        }
+      }
+    }
+  ]
+}

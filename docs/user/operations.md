@@ -1,6 +1,6 @@
 ---
-title: Operations and command reference
-order: 5
+title: Operate Wyrwood
+order: 3
 product: wyrwood
 relationships:
   references:
@@ -476,28 +476,11 @@ sudo wyrwood agent status --output json
 
 Successful output goes to standard output. Categorical errors go to standard
 error. Automation can distinguish usage, login, daemon, controller, grant, and
-fingerprint failures by exit status without parsing error text.
-
-| Command | Purpose |
-| --- | --- |
-| `wyrwood controller serve` | Run the controller and its optional local agent. |
-| `wyrwood controller host-key` | Print the controller's SSH host-key fingerprint. |
-| `wyrwood agent login <url>` | Generate the agent key, accept the controller fingerprint, and request approval. |
-| `wyrwood agent daemon` | Run the agent through its Engine proxy. |
-| `wyrwood agent engine-proxy [--config PATH]` | Run the filtering Engine boundary. |
-| `wyrwood agent status` | Inspect agent, controller session, and binding health. |
-| `wyrwood agent containers` | List observed containers with binding, conformance, and token state. |
-| `wyrwood agent events` | Read the newest bounded operational events. |
-| `wyrwood agent service install\|remove\|start\|stop\|status` | Manage the system service pair. |
-| `wyrwood operator login <url>` | Present an operator key and request approval. |
-| `wyrwood operator whoami` | Print the key's label and grant. |
-| `wyrwood policy put\|get\|list` | Manage policies inside the key's grant. |
-| `wyrwood bind`, `wyrwood unbind` | Create and remove a binding. Both are safe to repeat. |
-| `wyrwood binding list\|get` | Read bindings with their readiness. |
-| `wyrwood version` | Print the executable version. |
-
-Run `wyrwood help` for the top-level grammar or append `--help` to a command
-for its options.
+fingerprint failures by exit status without parsing error text. For the full
+generated command list, options, and exit statuses, see
+[Command-line reference](cli-reference.md). For Go automation and scripting
+guides, see [Integrate scripts and programs](developer-guides.md) and
+[Go operator package reference](operator-go-reference.md).
 
 ## Agent and Engine proxy
 
@@ -522,8 +505,8 @@ host-root authority to a compromised agent.
 A proxy failure leaves Engine operations unavailable while existing consumer
 sockets continue serving. Reconnect uses the filtered socket and full
 reconciliation; it does not switch to the raw Engine socket. A restart during
-recreation follows the [existing recovery
-procedure](configuration.md#contract-enforcement).
+recreation follows the
+[existing recovery procedure](policies-and-contracts.md#contract-enforcement).
 
 ## OpenBao namespace secret access
 
@@ -558,12 +541,44 @@ Use the exact OIDC `sub` claim when managing aliases for this mount.
 Rerunning setup preserves the mount's alias setting.
 
 Have an OpenBao site administrator supply a provisioning token issued in the
-target namespace. Its [exact provisioning
-ACL](https://github.com/wyrd-company/wyrwood/blob/main/docs/technical-designs/openbao-admin-access.yml)
-can write the `namespace-admin` policy and configure `auth/admin-oidc`. Treat
-that policy writer as namespace administration authority. Keep its input file
-under the administrator's control; do not give it to the controller or secret
-admins. Revoke it through the site's process after use. Root on the local
+target namespace with the provisioning ACL below (also downloadable as
+[openbao-admin-provisioning-acl.hcl](examples/openbao-admin-provisioning-acl.hcl)):
+
+```hcl
+path "sys/mounts" {
+  capabilities = ["read"]
+}
+path "sys/capabilities-self" {
+  capabilities = ["update"]
+}
+path "sys/auth/admin-oidc" {
+  capabilities = ["read", "update", "delete", "sudo"]
+}
+path "sys/auth/admin-oidc/tune" {
+  capabilities = ["read", "update", "sudo"]
+}
+path "auth/admin-oidc/config" {
+  capabilities = ["read", "create", "update"]
+}
+path "auth/admin-oidc/role" {
+  capabilities = ["list"]
+}
+path "auth/admin-oidc/role/admin" {
+  capabilities = ["read", "create", "update", "delete"]
+}
+path "sys/policies/acl/namespace-admin" {
+  capabilities = ["read", "create", "update", "delete"]
+}
+```
+
+`sys/mounts` reads mount metadata to verify each selected KV v2 mount without
+reading secret values. The `sudo` grants on `sys/auth/admin-oidc` and its tune
+endpoint enable, tune, and disable the dedicated auth mount. Even with narrow
+path names, any credential that can write `namespace-admin` and configure
+`auth/admin-oidc` holds namespace administration authority because it could
+replace the policy with arbitrary HCL. Keep the provisioning token file under
+the site administrator's control, do not give it to the controller or secret
+admins, and revoke it through your site's process after use. Root on the local
 machine is not required.
 
 Pipe the OIDC client secret from your secret source into the command. For

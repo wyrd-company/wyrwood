@@ -1,0 +1,37 @@
+http:
+  listen: 127.0.0.1:8080
+  session-ttl: 12h
+ssh:
+  listen: 0.0.0.0:2222
+state:
+  directory: /var/lib/wyrwood
+local-agent:
+  enabled: false
+update-checks:
+  enabled: false
+  interval: 24h
+  timeout: 10s
+openbao:
+  address: https://openbao.example.internal:8200
+  namespace: wyrwood
+  ui-url: https://vault.example.internal/ui/openbao
+  approle:
+    mount: approle
+    role-id: 00000000-0000-0000-0000-000000000000
+    secret-id-file: /run/secrets/openbao-secret-id
+  transit-mount: transit
+  ssh-mount: ssh
+  secret-mounts:
+    - path: kv
+      type: kv-v2
+    - path: certificates
+      type: other
+oidc:
+  provider-name: Pocket ID
+  issuer: https://id.example.internal
+  client-id: wyrwood-controller
+  client-secret-file: /run/secrets/oidc-client-secret
+  redirect-url: https://wyrwood.example.internal/auth/callback
+  groups-claim: groups
+  allowed-groups:
+    - wyrwood-operators

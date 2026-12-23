@@ -9,3 +9,6 @@ exclude = [".intentional/intents"]
 # Intentional owns line wrapping and list spacing in the generated changelogs.
 "CHANGELOG.md" = ["MD013", "MD076"]
 "docs/user/CHANGELOG.md" = ["MD013", "MD076"]
+# Generated CLI help and Go signatures preserve verbatim single-line code blocks.
+"docs/user/cli-reference.md" = ["MD013"]
+"docs/user/operator-go-reference.md" = ["MD013"]

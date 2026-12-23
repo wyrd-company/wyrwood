@@ -1,0 +1,810 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json",
+  "title": "Wyrwood agent-controller message",
+  "type": "object",
+  "required": [
+    "version",
+    "type"
+  ],
+  "properties": {
+    "version": {
+      "const": 2
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "hello",
+        "inventory",
+        "contract-result",
+        "credential-request",
+        "policy-set",
+        "credential",
+        "recreate-request",
+        "unbind",
+        "result-recorded",
+        "token-accessor",
+        "accessor-recorded",
+        "binding-status"
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/hello"
+    },
+    {
+      "$ref": "#/$defs/inventory"
+    },
+    {
+      "$ref": "#/$defs/contract-result"
+    },
+    {
+      "$ref": "#/$defs/credential-request"
+    },
+    {
+      "$ref": "#/$defs/policy-set"
+    },
+    {
+      "$ref": "#/$defs/credential"
+    },
+    {
+      "$ref": "#/$defs/recreate-request"
+    },
+    {
+      "$ref": "#/$defs/unbind"
+    },
+    {
+      "$ref": "#/$defs/result-recorded"
+    },
+    {
+      "$ref": "#/$defs/token-accessor"
+    },
+    {
+      "$ref": "#/$defs/accessor-recorded"
+    },
+    {
+      "$ref": "#/$defs/binding-status"
+    }
+  ],
+  "$defs": {
+    "directory-name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,64}$"
+    },
+    "key": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "value"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "devcontainer",
+            "compose",
+            "name"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 512
+        }
+      }
+    },
+    "container": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "state",
+        "keys"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "created",
+            "running",
+            "paused",
+            "restarting",
+            "exited",
+            "dead"
+          ]
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/key"
+          },
+          "minItems": 1,
+          "maxItems": 3
+        },
+        "mounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "target"
+            ],
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "consumer-directory": {
+          "type": "string"
+        },
+        "env-names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "hello": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "type",
+        "allow-recreate"
+      ],
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "type": {
+          "const": "hello"
+        },
+        "agent-version": {
+          "type": "string"
+        },
+        "allow-recreate": {
+          "type": "boolean"
+        },
+        "assignable-groups": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "groups"
+          ],
+          "properties": {
+            "any": {
+              "type": "boolean"
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "gid"
+                ],
+                "properties": {
+                  "gid": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4294967294
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "type",
+        "containers"
+      ],
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "type": {
+          "const": "inventory"
+        },
+        "containers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/container"
+          },
+          "maxItems": 1024
+        }
+      }
+    },
+    "contract-result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "type",
+        "binding",
+        "outcome"
+      ],
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "type": {
+          "const": "contract-result"
+        },
+        "binding": {
+          "$ref": "#/$defs/id"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "conforming",
+            "non-conforming",
+            "recreating",
+            "recreated",
+            "recreate-failed"
+          ]
+        },
+        "failed-items": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "mount",
+              "env",
+              "access-group",
+              "consumer-directory",
+              "socket-access",
+              "recreate-not-allowed"
+            ]
+          }
+        },
+        "container-id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "engine-error",
+            "create-failed",
+            "start-failed"
+          ]
+        }
+      }
+    },
+    "credential-request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "type",
+        "binding"
+      ],
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "type": {
+          "const": "credential-request"
+        },
+        "binding": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "policy-set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "type",
+        "openbao",
+        "bindings"
+      ],
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "type": {
+          "const": "policy-set"
+        },
+        "openbao": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "address"
+          ],
+          "properties": {
+            "address": {
+              "type": "string",
+              "format": "uri"
+            },
+            "ca-pem": {
+              "type": "string"
+            },
+            "namespace": {
+              "type": "string"
+            },
+            "transit-mount": {
+              "type": "string"
+            },
+            "ssh-mount": {
+              "type": "string"
+            }
+          }
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "binding",
+              "key",
+              "policy",
+              "assignment"
+            ],
+            "if": {
+              "required": [
+                "key"
+              ],
+              "properties": {
+                "key": {
+                  "properties": {
+                    "kind": {
+                      "const": "name"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "directory"
+                ]
+              }
+            },
+            "properties": {
+              "binding": {
+                "$ref": "#/$defs/id"
+              },
+              "key": {
+                "$ref": "#/$defs/key"
+              },
+              "directory": {
+                "$ref": "#/$defs/directory-name"
+              },
+              "policy": {
+                "$ref": "#/$defs/effective"
+              },
+              "assignment": {
+                "$ref": "#/$defs/id"
+              }
+            }
+          }
+        }
+      }
+    },
+    "credential": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "type",
+        "binding",
+        "approle-mount",
+        "role-id",
+        "wrapped-secret-id",
+        "assignment"
+      ],
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "type": {
+          "const": "credential"
+        },
+        "binding": {
+          "$ref": "#/$defs/id"
+        },
+        "approle-mount": {
+          "type": "string"
+        },
+        "role-id": {
+          "type": "string"
+        },
+        "wrapped-secret-id": {
+          "type": "string"
+        },
+        "assignment": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "recreate-request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "type",
+        "binding"
+      ],
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "type": {
+          "const": "recreate-request"
+        },
+        "binding": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "unbind": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "type",
+        "binding"
+      ],
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "type": {
+          "const": "unbind"
+        },
+        "binding": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "result-recorded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "type",
+        "binding",
+        "outcome"
+      ],
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "type": {
+          "const": "result-recorded"
+        },
+        "binding": {
+          "$ref": "#/$defs/id"
+        },
+        "outcome": {
+          "$ref": "#/$defs/contract-result/properties/outcome"
+        },
+        "reason": {
+          "$ref": "#/$defs/contract-result/properties/reason"
+        }
+      }
+    },
+    "token-accessor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "type",
+        "binding",
+        "accessor",
+        "assignment"
+      ],
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "type": {
+          "const": "token-accessor"
+        },
+        "binding": {
+          "$ref": "#/$defs/id"
+        },
+        "accessor": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.]{1,128}$"
+        },
+        "assignment": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "accessor-recorded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "type",
+        "binding",
+        "accessor",
+        "assignment"
+      ],
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "type": {
+          "const": "accessor-recorded"
+        },
+        "binding": {
+          "$ref": "#/$defs/id"
+        },
+        "accessor": {
+          "$ref": "#/$defs/token-accessor/properties/accessor"
+        },
+        "assignment": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "binding-status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "type",
+        "binding",
+        "assignment",
+        "token",
+        "consumers"
+      ],
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "type": {
+          "const": "binding-status"
+        },
+        "binding": {
+          "$ref": "#/$defs/id"
+        },
+        "assignment": {
+          "$ref": "#/$defs/id"
+        },
+        "token": {
+          "enum": [
+            "valid",
+            "expired",
+            "none"
+          ]
+        },
+        "consumers": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "directory": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "container-id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "access-group": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967294
+              },
+              "sockets": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "vault.sock",
+                    "ssh-agent.sock"
+                  ]
+                }
+              },
+              "failed": {
+                "$ref": "#/$defs/contract-result/properties/failed-items/items"
+              }
+            }
+          }
+        },
+        "outcome": {
+          "$ref": "#/$defs/contract-result/properties/outcome"
+        },
+        "failed-items": {
+          "$ref": "#/$defs/contract-result/properties/failed-items"
+        },
+        "reason": {
+          "$ref": "#/$defs/contract-result/properties/reason"
+        },
+        "last-error": {
+          "enum": [
+            "openbao-denied",
+            "openbao-timeout",
+            "openbao-unavailable"
+          ]
+        }
+      }
+    },
+    "effective": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sources",
+        "openbao",
+        "contract",
+        "settings"
+      ],
+      "properties": {
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "revision",
+              "hcl"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                "maxLength": 64
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "hcl": {
+                "type": "string",
+                "maxLength": 65536
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": 2
+              }
+            }
+          }
+        },
+        "openbao": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "policy"
+          ],
+          "properties": {
+            "policy": {
+              "type": "string"
+            },
+            "agent-token-renewal": {
+              "type": "boolean"
+            }
+          }
+        },
+        "ssh": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/policy.json#/properties/ssh"
+        },
+        "contract": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mount-target",
+            "enforcement"
+          ],
+          "properties": {
+            "mount-target": {
+              "type": "string",
+              "pattern": "^/"
+            },
+            "env": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^[A-Z_][A-Z0-9_]*$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "maxProperties": 64
+            },
+            "access-group": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967294
+            },
+            "enforcement": {
+              "enum": [
+                "report",
+                "recreate"
+              ]
+            }
+          }
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "token-ttl",
+            "token-max-ttl",
+            "enforcement"
+          ],
+          "properties": {
+            "token-ttl": {
+              "type": "string",
+              "pattern": "^[0-9]+(m|h)$"
+            },
+            "token-max-ttl": {
+              "type": "string",
+              "pattern": "^[0-9]+(m|h)$"
+            },
+            "access-group": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967294
+            },
+            "enforcement": {
+              "enum": [
+                "report",
+                "recreate"
+              ]
+            },
+            "values": {
+              "type": "object",
+              "maxProperties": 16,
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "maxLength": 64
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "maxLength": 128
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
