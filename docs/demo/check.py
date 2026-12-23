@@ -36,9 +36,6 @@ PRIVATE_URL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-INLINE_LINK_PATTERN = re.compile(
-    r'!?\[[^\]]*\]\((?:<([^>\n]+)>|([^)\s]+))(?:\s+(?:"[^"]*"|\'[^\']*\'|\([^)]*\)))?\)'
-)
 REF_DEF_PATTERN = re.compile(
     r'^\s{0,3}\[([^\]]+)\]:\s*(?:<([^>\n]+)>|(\S+))',
     re.MULTILINE,
@@ -102,6 +99,48 @@ def strip_code_spans(text):
     return CODE_SPAN_PATTERN.sub('', text)
 
 
+def extract_inline_destinations(text):
+    """Extract every Markdown inline link/image destination, including links wrapping images."""
+    destinations = []
+    n = len(text)
+    i = 0
+    while i < n:
+        if text[i] == '\\' and i + 1 < n:
+            i += 2
+            continue
+        if text[i] == ']' and i + 1 < n and text[i + 1] == '(':
+            j = i + 2
+            while j < n and text[j] in ' \t\r\n':
+                j += 1
+            if j >= n:
+                break
+            if text[j] == '<':
+                end = text.find('>', j + 1)
+                if end != -1 and '\n' not in text[j + 1:end]:
+                    destinations.append(text[j + 1:end])
+            else:
+                start = j
+                depth = 0
+                while j < n:
+                    ch = text[j]
+                    if ch == '\\' and j + 1 < n:
+                        j += 2
+                        continue
+                    if ch in ' \t\r\n':
+                        break
+                    if ch == '(':
+                        depth += 1
+                    elif ch == ')':
+                        if depth == 0:
+                            break
+                        depth -= 1
+                    j += 1
+                if j > start:
+                    destinations.append(text[start:j])
+        i += 1
+    return destinations
+
+
 def extract_targets(markdown_body):
     """Return every rendered link/media target across inline, reference, autolink, bare URL, and raw HTML forms."""
     scanned = strip_code_spans(strip_fenced_code(markdown_body))
@@ -115,8 +154,8 @@ def extract_targets(markdown_body):
         seen.add(target)
         targets.append(target)
 
-    for angle, bare in INLINE_LINK_PATTERN.findall(scanned):
-        add(angle or bare)
+    for dest in extract_inline_destinations(scanned):
+        add(dest)
     for _label, angle, bare in REF_DEF_PATTERN.findall(scanned):
         add(angle or bare)
     for url in AUTOLINK_PATTERN.findall(scanned):
