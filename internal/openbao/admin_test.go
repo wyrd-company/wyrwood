@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -26,20 +27,13 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-const provisionPolicy = `
-path "sys/mounts" { capabilities = ["read"] }
-path "sys/capabilities-self" { capabilities = ["update"] }
-path "sys/auth/admin-oidc" { capabilities = ["read", "update", "delete", "sudo"] }
-path "sys/auth/admin-oidc/tune" { capabilities = ["read", "update", "sudo"] }
-path "auth/admin-oidc/config" { capabilities = ["read", "create", "update"] }
-path "auth/admin-oidc/role" { capabilities = ["list"] }
-path "auth/admin-oidc/role/admin" { capabilities = ["read", "create", "update", "delete"] }
-path "sys/policies/acl/namespace-admin" { capabilities = ["read", "create", "update", "delete"] }
-`
-
 func provisioner(t *testing.T, server *baotest.Server) *api.Client {
 	t.Helper()
-	if err := server.Root.Sys().PutPolicy("setup", provisionPolicy); err != nil {
+	policyBytes, err := os.ReadFile("../../docs/user/examples/openbao-admin-provisioning-acl.hcl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := server.Root.Sys().PutPolicy("setup", string(policyBytes)); err != nil {
 		t.Fatal(err)
 	}
 	token, err := server.Root.Auth().Token().Create(&api.TokenCreateRequest{Policies: []string{"setup"}, NoDefaultPolicy: true, TTL: "1h"})

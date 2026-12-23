@@ -122,14 +122,35 @@ class MediaCheckTest(unittest.TestCase):
 
     def test_rejects_design_document_links(self):
         page = self.root / 'docs/user/overview.md'
+        design_url = 'https://github.com/wyrd-company/wyrwood/blob/main/docs/technical-designs/openbao-admin-access.yml'
         for bad in (
-            '[Design](https://github.com/wyrd-company/wyrwood/blob/main/docs/technical-designs/openbao-admin-access.yml)',
+            f'[Design]({design_url})',
+            f'<{design_url}>',
+            f'See {design_url} for details.',
+            f'[Design][d]\n\n[d]: {design_url}',
+            f'<a href="{design_url}">ACL</a>',
             '[Spec](../specifications/policy.yml)',
+            '[Spec][s]\n\n[s]: ../specifications/policy.yml',
         ):
             page.write_text(BASE_PAGE + '\n' + bad + '\n')
             self.assertEqual(self.run_check(), 1, bad)
             self.assertTrue(
                 'private design document' in self.last_stderr or 'escapes published docs' in self.last_stderr,
+                self.last_stderr,
+            )
+
+    def test_rejects_broken_reference_and_html_downloads_or_fragments(self):
+        page = self.root / 'docs/user/overview.md'
+        for bad in (
+            '[Missing][m]\n\n[m]: schemas/missing.json',
+            '[Broken][b]\n\n[b]: overview.md#no-such-heading',
+            '<a href="schemas/missing.json">Download</a>',
+            '<img src="assets/missing.png" alt="missing">',
+        ):
+            page.write_text(BASE_PAGE + '\n' + bad + '\n')
+            self.assertEqual(self.run_check(), 1, bad)
+            self.assertTrue(
+                'missing ' in self.last_stderr or 'missing anchor' in self.last_stderr,
                 self.last_stderr,
             )
 

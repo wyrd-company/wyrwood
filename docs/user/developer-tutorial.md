@@ -75,7 +75,11 @@ go get github.com/wyrd-company/wyrwood/operator@latest
 ```
 
 Next, we write `main.go` to load our saved login profile, put a policy, bind a
-container named `app` on `sample-host`, and print its readiness:
+fresh container name `tutorial-app` on `sample-host` (distinct from the `app`
+container used in [Getting started](getting-started.md)), and print its
+readiness. Leaving `tutorial-app` absent on `sample-host` produces the
+`waiting` readiness state below while the agent prepares its consumer
+directory:
 
 ```go
 package main
@@ -125,7 +129,7 @@ func main() {
 	group := uint32(1000)
 	bound, err := client.Bind(ctx, operator.BindRequest{
 		Agent:    "sample-host",
-		Key:      operator.Key{Kind: operator.KeyName, Value: "app"},
+		Key:      operator.Key{Kind: operator.KeyName, Value: "tutorial-app"},
 		Policies: []string{"tutorial-kv"},
 		Settings: operator.Settings{AccessGroup: &group},
 	})
@@ -156,48 +160,95 @@ because `PutPolicy` and `Bind` are safe to repeat with identical inputs.
 ## Step 3: Validate a protocol exchange against the published schemas
 
 Programs that inspect or generate agent-controller messages validate against the
-published JSON Schemas rather than hand-coding field rules. We download the
-published copies:
+published JSON Schemas rather than hand-coding field rules.
 
-- [agent-controller-message.schema.json](schemas/agent-controller-message.schema.json)
+First, we create a separate directory for the validator module and place the
+four downloaded files in it:
+
 - [policy.schema.json](schemas/policy.schema.json) (imported by the message
   schema for SSH identity fields)
-- Sample `hello` message:
-  [agent-controller-hello.json](examples/agent-controller-hello.json)
-- Sample `policy-set` message:
-  [agent-controller-policy-set.json](examples/agent-controller-policy-set.json)
+- [agent-controller-message.schema.json](schemas/agent-controller-message.schema.json)
+- [agent-controller-hello.json](examples/agent-controller-hello.json)
+- [agent-controller-policy-set.json](examples/agent-controller-policy-set.json)
 
-With both schema files registered by `$id`, we validate both sample messages in
-a few lines of Go using `github.com/santhosh-tekuri/jsonschema/v6`:
+Now we initialize the module and add `github.com/santhosh-tekuri/jsonschema/v6`:
+
+```bash
+mkdir wyrwood-schema-check && cd wyrwood-schema-check
+# Copy the four downloaded JSON files into this directory.
+go mod init example.test/wyrwood-schema-check
+go get github.com/santhosh-tekuri/jsonschema/v6@v6.0.3
+```
+
+Next, we save this complete program as `main.go` in `wyrwood-schema-check/`:
 
 ```go
-compiler := jsonschema.NewCompiler()
-compiler.AssertFormat()
-schemaFiles := []string{
-	"policy.schema.json",
-	"agent-controller-message.schema.json",
-}
-for _, file := range schemaFiles {
-	raw, _ := os.ReadFile(file)
-	var meta map[string]any
-	_ = json.Unmarshal(raw, &meta)
-	doc, _ := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
-	_ = compiler.AddResource(meta["$id"].(string), doc)
-}
-const msgSchemaID = "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json"
-schema, _ := compiler.Compile(msgSchemaID)
-samples := []string{
-	"agent-controller-hello.json",
-	"agent-controller-policy-set.json",
-}
-for _, sample := range samples {
-	data, _ := os.ReadFile(sample)
-	val, _ := jsonschema.UnmarshalJSON(bytes.NewReader(data))
-	if err := schema.Validate(val); err != nil {
-		log.Fatalf("%s invalid: %v", sample, err)
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+)
+
+func main() {
+	compiler := jsonschema.NewCompiler()
+	compiler.AssertFormat()
+	schemaFiles := []string{
+		"policy.schema.json",
+		"agent-controller-message.schema.json",
 	}
-	fmt.Printf("%s valid\n", sample)
+	for _, file := range schemaFiles {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			log.Fatal(err)
+		}
+		var meta map[string]any
+		if err := json.Unmarshal(raw, &meta); err != nil {
+			log.Fatal(err)
+		}
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := compiler.AddResource(meta["$id"].(string), doc); err != nil {
+			log.Fatal(err)
+		}
+	}
+	const schemaID = "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json"
+	schema, err := compiler.Compile(schemaID)
+	if err != nil {
+		log.Fatal(err)
+	}
+	samples := []string{
+		"agent-controller-hello.json",
+		"agent-controller-policy-set.json",
+	}
+	for _, sample := range samples {
+		data, err := os.ReadFile(sample)
+		if err != nil {
+			log.Fatal(err)
+		}
+		val, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := schema.Validate(val); err != nil {
+			log.Fatalf("%s invalid: %v", sample, err)
+		}
+		fmt.Printf("%s valid\n", sample)
+	}
 }
+```
+
+Now we run the validator:
+
+```bash
+go run .
 ```
 
 Expected output:
