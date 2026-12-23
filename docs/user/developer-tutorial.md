@@ -74,8 +74,8 @@ Actions:  read, bind, policy-write
 Now we create a fresh Go module and add the Wyrwood `operator` package:
 
 ```bash
-mkdir wyrwood-tutorial && cd wyrwood-tutorial
-go mod init example.test/wyrwood-tutorial
+mkdir -p wyrwood-go-tutorial && cd wyrwood-go-tutorial
+go mod init example.test/wyrwood-go-tutorial
 go get github.com/wyrd-company/wyrwood/operator@latest
 ```
 
@@ -168,8 +168,8 @@ because `PutPolicy` and `Bind` are safe to repeat with identical inputs.
 Programs that inspect or generate agent-controller messages validate against the
 published JSON Schemas rather than hand-coding field rules.
 
-First, we create and enter a fresh sibling directory outside `wyrwood-tutorial/`
-so this validator has its own Go module:
+First, we create and enter a fresh sibling directory outside
+`wyrwood-go-tutorial/` so this validator has its own Go module:
 
 ```bash
 mkdir -p ../wyrwood-schema-check && cd ../wyrwood-schema-check
