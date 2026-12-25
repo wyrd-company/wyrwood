@@ -991,8 +991,9 @@ func (agent *Agent) sendInventory() {
 	for _, container := range inventory.Containers {
 		agent.reported[container.ID] = container.ConsumerDirectory
 	}
-	agent.mu.Unlock()
+	// Queued under the lock, so that the last inventory sent is the last one built.
 	session.send(inventory)
+	agent.mu.Unlock()
 }
 
 func (agent *Agent) recordBinding(bound protocol.Binding, event events.Event) {
