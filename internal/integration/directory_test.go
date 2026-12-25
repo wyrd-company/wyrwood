@@ -152,4 +152,28 @@ func TestDirectoryBindingBeforeContainer(t *testing.T) {
 	if info, err := os.Lstat(vaultSocket); err != nil || info.Mode()&os.ModeSocket == 0 {
 		t.Fatalf("socket after removal: %v", err)
 	}
+
+	// A replica that ran before the bind is reported in its new directory, so that
+	// a copied setup names a source that exists.
+	const replica = "shop-api-1"
+	t.Cleanup(func() { _ = exec.Command("docker", "rm", "--force", replica).Run() })
+	run(t, "docker", "run", "--detach", "--name", replica, "--entrypoint", "sleep",
+		"--label", "com.docker.compose.project=shop", "--label", "com.docker.compose.service=api", image, "3600")
+	reportedIn := func(path string) func() bool {
+		return func() bool {
+			containers, _, err := controller.Store().Inventory(ctx, "gate-host")
+			return err == nil && slices.ContainsFunc(containers, func(container protocol.Container) bool {
+				return container.Name == replica && container.ConsumerDirectory == path
+			})
+		}
+	}
+	eventually(t, "the replica in the inventory", 30*time.Second, reportedIn(filepath.Join(root, replica)))
+	if _, err := client.Bind(ctx, operator.BindRequest{Agent: "gate-host", Key: operator.Key{Kind: operator.KeyCompose, Value: "shop/api"},
+		Policies: selection.Policies, Settings: operator.Settings{AccessGroup: &group}, Directory: "shop-api"}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the replica in the binding's directory", 15*time.Second, reportedIn(filepath.Join(root, "shop-api")))
+	if info, err := os.Lstat(filepath.Join(root, "shop-api", "vault.sock")); err != nil || info.Mode()&os.ModeSocket == 0 {
+		t.Fatalf("socket in the reported directory: %v", err)
+	}
 }

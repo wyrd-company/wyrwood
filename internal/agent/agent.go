@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"os"
 	"sort"
@@ -421,6 +422,17 @@ func (agent *Agent) containerDirectoryLocked(container engine.Container) string 
 	return agent.root.DirectoryPath(directoryName(bound, container))
 }
 
+// containerDirectoriesLocked returns the consumer directory of each observed
+// container. The inventory reports them, so a change of bindings that changes
+// one needs a new inventory.
+func (agent *Agent) containerDirectoriesLocked() map[string]string {
+	directories := make(map[string]string, len(agent.containers))
+	for id, container := range agent.containers {
+		directories[id] = agent.containerDirectoryLocked(container)
+	}
+	return directories
+}
+
 // applyLocked makes consumer directories, sockets, and contract results
 // match the observed containers and the current policy set.
 func (agent *Agent) applyLocked(ctx context.Context) {
@@ -747,6 +759,7 @@ func (agent *Agent) applyPolicySet(ctx context.Context, set protocol.PolicySet) 
 		agent.logf("OpenBao endpoint invalid")
 	}
 	agent.mu.Lock()
+	directories := agent.containerDirectoriesLocked()
 	previous := map[string]protocol.Binding{}
 	for _, bound := range agent.set.Bindings {
 		previous[bound.Binding] = bound
@@ -783,7 +796,11 @@ func (agent *Agent) applyPolicySet(ctx context.Context, set protocol.PolicySet) 
 	agent.applyLocked(ctx)
 	agent.saveCacheLocked()
 	enforcement := agent.firstObservationsLocked()
+	moved := !maps.Equal(directories, agent.containerDirectoriesLocked())
 	agent.mu.Unlock()
+	if moved {
+		agent.sendInventory()
+	}
 	for _, bound := range retired {
 		agent.retire(bound)
 	}
@@ -799,6 +816,7 @@ func (agent *Agent) retire(bound protocol.Binding) {
 // unbind retires a binding immediately on the controller's request.
 func (agent *Agent) unbind(ctx context.Context, id string) {
 	agent.mu.Lock()
+	directories := agent.containerDirectoriesLocked()
 	bound, ok := agent.bindingLocked(id)
 	if ok {
 		var kept []protocol.Binding
@@ -813,7 +831,11 @@ func (agent *Agent) unbind(ctx context.Context, id string) {
 		agent.saveCacheLocked()
 		agent.applyLocked(ctx)
 	}
+	moved := !maps.Equal(directories, agent.containerDirectoriesLocked())
 	agent.mu.Unlock()
+	if moved {
+		agent.sendInventory()
+	}
 	if ok {
 		agent.retire(bound)
 	} else {
