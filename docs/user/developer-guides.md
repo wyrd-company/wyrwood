@@ -5,12 +5,13 @@ product: wyrwood
 relationships:
   references:
     - operator-interface
+    - operator-protocol
     - command-line-interface
     - agent-controller-protocol
     - operational-events
 ---
 
-Use these guides when automating Wyrwood from scripts or Go programs. For the
+Use these guides when automating Wyrwood from scripts or programs. For the
 complete Go API and CLI flags, see
 [Go operator package reference](operator-go-reference.md) and
 [Command-line reference](cli-reference.md).

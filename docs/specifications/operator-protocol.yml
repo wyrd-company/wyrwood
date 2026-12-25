@@ -146,8 +146,8 @@ description: >-
   request then succeeds without applying the bindings that hold the policy. Each
   has `applied` false until a `bind` of its selection, a `binding-change` to it at
   the binding's revision, or the controller applies it: when the controller issues
-  the binding's next credential, when it finishes a policy rename or deletion, or
-  when it starts.
+  the binding's next credential, when it finishes a policy rename, or when it
+  starts.
 
   No message holds a token, a secret identifier, an AppRole name, or an accessor.
   Policy source and binding values are not secret. Each change is recorded with

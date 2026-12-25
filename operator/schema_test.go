@@ -288,16 +288,21 @@ func TestGoTypesMatchTheSchema(t *testing.T) {
 func TestControllerVocabulariesAreInTheSchema(t *testing.T) {
 	for _, vocabulary := range []struct {
 		file, typeName, definition, property string
+		// extra holds the values that only the wire has.
+		extra []string
 	}{
-		{"internal/policy/part.go", "Part", "error", "part"},
-		{"internal/controller/readiness.go", "Readiness", "binding-status", "readiness"},
-		{"internal/controller/readiness.go", "NotReadyReason", "binding-status", "reasons"},
+		{"internal/policy/part.go", "Part", "error", "part", nil},
+		{"internal/policy/policy.go", "Enforcement", "settings", "enforcement", nil},
+		{"internal/policy/policy.go", "Enforcement", "request-settings", "enforcement", []string{""}},
+		{"internal/controller/readiness.go", "Readiness", "binding-status", "readiness", nil},
+		{"internal/controller/readiness.go", "NotReadyReason", "binding-status", "reasons", nil},
 	} {
 		schema := resolved(schematest.CompileDefinition(t, schematest.OperatorMessage, vocabulary.definition).Properties[vocabulary.property])
 		if schema.Items2020 != nil {
 			schema = resolved(schema.Items2020)
 		}
 		declared := declaredValues(t, filepath.Join(schematest.Root(), filepath.FromSlash(vocabulary.file)), vocabulary.typeName)
+		declared = append(declared, vocabulary.extra...)
 		if got := enumValues(schema); !sameSet(got, declared) {
 			t.Errorf("%s of %s: the schema holds %v, and %s declares %v", vocabulary.property, vocabulary.definition, got, vocabulary.file, declared)
 		}
