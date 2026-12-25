@@ -707,7 +707,22 @@
       }
     },
     "key": {
-      "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/key"
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "value"
+      ],
+      "properties": {
+        "kind": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/key/properties/kind"
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      }
     },
     "request-settings": {
       "description": "Settings in a request. An absent or empty field takes the controller's default.",

@@ -6,6 +6,8 @@
 package operator
 
 import (
+	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -110,9 +112,10 @@ func sameSet(left, right []string) bool {
 // comparison reports each place where a Go type and a schema disagree.
 type comparison struct {
 	vocabularies map[reflect.Type][]string
-	// exact also requires that the schema's required fields are the fields the
-	// type always encodes. A request may leave out a field that Go always sends.
-	exact    bool
+	// optional holds the paths of the fields that Go always encodes and that the
+	// schema does not require. Every other field that Go always encodes is
+	// required, and no other field is.
+	optional []string
 	problems []string
 }
 
@@ -170,7 +173,7 @@ func (compared *comparison) fields(path string, goType reflect.Type, schema *jso
 			continue
 		}
 		names = append(names, name)
-		if !strings.Contains(options, "omitempty") {
+		if !strings.Contains(options, "omitempty") && !slices.Contains(compared.optional, path+"."+name) {
 			always = append(always, name)
 		}
 		if property, ok := schema.Properties[name]; ok {
@@ -180,20 +183,41 @@ func (compared *comparison) fields(path string, goType reflect.Type, schema *jso
 	if known := slices.Collect(maps.Keys(schema.Properties)); !sameSet(names, known) {
 		compared.note(path, "the Go fields "+strings.Join(slices.Sorted(slices.Values(names)), ", ")+" are not the schema's "+strings.Join(slices.Sorted(slices.Values(known)), ", "))
 	}
-	for _, name := range schema.Required {
-		if !slices.Contains(always, name) {
-			compared.note(path+"."+name, "the schema requires a field that Go can leave out")
-		}
-	}
-	if compared.exact && !sameSet(always, schema.Required) {
+	if !sameSet(always, schema.Required) {
 		compared.note(path, "Go always sends "+strings.Join(always, ", ")+", and the schema requires "+strings.Join(schema.Required, ", "))
 	}
 }
 
-func compareTypes(t *testing.T, exact bool, goValue any, schema *jsonschema.Schema) []string {
+func compareTypes(t *testing.T, goValue any, schema *jsonschema.Schema, optional ...string) []string {
 	t.Helper()
-	compared := &comparison{vocabularies: closedVocabularies(t), exact: exact}
+	compared := &comparison{vocabularies: closedVocabularies(t), optional: optional}
 	compared.walk("body", reflect.TypeOf(goValue), schema)
+	return compared.problems
+}
+
+// compareLine reports where the fields of a line's Go type and a line's
+// definition disagree. absent names the Go fields that this line never has, and
+// the definition requires every field that it has. The types of body and error
+// are compared on their own.
+func compareLine(goValue any, line *jsonschema.Schema, absent ...string) []string {
+	compared := &comparison{}
+	var names []string
+	goType := reflect.TypeOf(goValue)
+	for index := range goType.NumField() {
+		name, _, _ := strings.Cut(goType.Field(index).Tag.Get("json"), ",")
+		if !slices.Contains(absent, name) {
+			names = append(names, name)
+		}
+	}
+	if known := slices.Collect(maps.Keys(line.Properties)); !sameSet(names, known) || !sameSet(names, line.Required) {
+		compared.note("line", fmt.Sprintf("the Go fields are %v, the schema's are %v, and it requires %v", names, known, line.Required))
+	}
+	if line.AdditionalProperties != false {
+		compared.note("line", "the schema admits unknown fields")
+	}
+	if version, ok := line.Properties["version"]; !ok || version.Const == nil || fmt.Sprint(*version.Const) != strconv.Itoa(ProtocolVersion) {
+		compared.note("line.version", "the schema does not hold the protocol version")
+	}
 	return compared.problems
 }
 
@@ -228,23 +252,34 @@ func TestGoTypesMatchTheSchema(t *testing.T) {
 			if got := enumValues(resolved(request.Properties["operation"])); !slices.Equal(got, []string{string(operation)}) {
 				t.Errorf("the request names the operation %v", got)
 			}
-			body, ok := request.Properties["body"]
-			if ok != (types.request != nil) {
-				t.Fatalf("the schema has a request body: %v, and Go has one: %v", ok, types.request != nil)
+			var absent []string
+			if types.request == nil {
+				absent = []string{"body"}
 			}
-			if ok {
-				for _, problem := range compareTypes(t, false, types.request, body) {
+			for _, problem := range compareLine(Request{}, request, absent...) {
+				t.Fatalf("request %s", problem)
+			}
+			if types.request != nil {
+				// A request can leave its settings out, and Go always sends them.
+				for _, problem := range compareTypes(t, types.request, request.Properties["body"], "body.settings") {
 					t.Errorf("request %s", problem)
 				}
 			}
 			response := schematest.CompileDefinition(t, schematest.OperatorMessage, string(operation)+"-response")
-			for _, problem := range compareTypes(t, true, types.response, response.Properties["body"]) {
+			for _, problem := range compareLine(Response{}, response, "error") {
+				t.Fatalf("response %s", problem)
+			}
+			for _, problem := range compareTypes(t, types.response, response.Properties["body"]) {
 				t.Errorf("response %s", problem)
 			}
 		})
 	}
-	for _, problem := range compareTypes(t, true, Error{}, schematest.CompileDefinition(t, schematest.OperatorMessage, "error")) {
-		t.Errorf("error %s", problem)
+	failure := schematest.CompileDefinition(t, schematest.OperatorMessage, "error-response")
+	for _, problem := range compareLine(Response{}, failure, "body") {
+		t.Fatalf("error response %s", problem)
+	}
+	for _, problem := range compareTypes(t, Error{}, failure.Properties["error"]) {
+		t.Errorf("error response %s", problem)
 	}
 }
 
@@ -287,6 +322,14 @@ func TestTheComparisonFindsADisagreement(t *testing.T) {
 	type optionalField struct {
 		Policies []Policy `json:"policies,omitempty"`
 	}
+	type requiredField struct {
+		Agent string `json:"agent"`
+	}
+	type tracedLine struct {
+		Version int             `json:"version"`
+		Body    json.RawMessage `json:"body,omitempty"`
+		Trace   string          `json:"trace,omitempty"`
+	}
 	for name, check := range map[string]struct {
 		value      any
 		definition string
@@ -295,9 +338,14 @@ func TestTheComparisonFindsADisagreement(t *testing.T) {
 		"an extra field":    {extraField{}, "policies"},
 		"a missing field":   {missingField{}, "error"},
 		"an optional field": {optionalField{}, "policies"},
+		"a required field":  {requiredField{}, "binding-list-request/properties/body"},
 	} {
-		if len(compareTypes(t, true, check.value, schematest.CompileDefinition(t, schematest.OperatorMessage, check.definition))) == 0 {
+		if len(compareTypes(t, check.value, schematest.CompileDefinition(t, schematest.OperatorMessage, check.definition))) == 0 {
 			t.Errorf("%s: no disagreement found", name)
 		}
+	}
+	line := schematest.CompileDefinition(t, schematest.OperatorMessage, "whoami-response")
+	if len(compareLine(tracedLine{}, line)) == 0 || len(compareLine(Response{}, line)) == 0 {
+		t.Error("a line with a field that the schema lacks: no disagreement found")
 	}
 }

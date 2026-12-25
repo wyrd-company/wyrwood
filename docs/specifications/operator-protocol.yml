@@ -31,18 +31,25 @@ description: >-
   newline is at most 16 MiB: a result that does not fit is the error `failed`,
   whose message asks for one agent. The controller answers requests in the order
   they arrive, one at a time, each with one line. It gives the OpenBao and
-  database work of a request 15 seconds.
+  database work of a request 15 seconds. An answer can take longer: a request that
+  changes something waits for a change in progress, and undoing a `policy-put`
+  that OpenBao or the database did not take has 15 seconds of its own.
 
   The controller refuses a line that is not one JSON object, an unknown version,
   an unknown operation, and an unknown field with `invalid`, and the session goes
-  on. The schema states the fields that a controller of the same release sends. A
-  client ignores a response field that it does not know, and reads an error code
-  that it does not know as `failed`.
+  on. A client sends only the lines that the schema defines. The controller reads
+  some others and does not report them: it ignores the body of an operation that
+  takes none, and it reads a `null` body as an empty object and a field that is
+  absent as empty. So a `policy-put` without `hcl` stores an empty source. The
+  schema states the fields that a controller of the same release sends. A client
+  ignores a response field that it does not know, and reads an error code that it
+  does not know as `failed`.
 
   Every request reads the key and its grant again, so a revocation or a grant edit
-  holds from the next request of an open session. A grant names agents, policies,
-  and actions, each a list of exact names or the single entry `*` for all names.
-  An empty list permits nothing. A grant covers a binding when it allows the
+  holds from the next request of an open session. A grant names agents and
+  policies, each a list of exact names or the single entry `*` for all names, and
+  an empty list permits nothing. It names one or more of the actions `read`,
+  `bind`, and `policy-write`. A grant covers a binding when it allows the
   binding's agent and every policy that the binding holds. A request that lacks
   its action or reaches outside the grant fails with `outside-grant`.
 
@@ -64,8 +71,11 @@ description: >-
   its SSH identities when `ssh` is absent; `ssh` replaces both lists, and one with
   no identities removes them. A change raises the revision of the policy and of
   each binding that holds it. `invalid` also reports a policy that OpenBao
-  rejects, cannot confirm an SSH identity of, or cannot store; the stored policy
-  is then unchanged.
+  rejects, cannot confirm an SSH identity of, or cannot store, and one that a
+  binding that holds it cannot take: the binding has no value for a placeholder
+  that the policy uses, the policy conflicts with another that the binding holds,
+  or the result exceeds the limits of the agent protocol. The stored policy is
+  then unchanged.
 
   `binding-list` takes an optional `agent`, needs `read`, and returns the bindings
   that the grant covers, on that agent or on every agent. Bindings outside the
@@ -79,16 +89,19 @@ description: >-
   is none. The grant must allow the agent and every policy in the request, and
   cover the binding when the key is already bound. An agent that is not approved
   is `not-found`. A policy that does not exist, a key value that is not 1 to 512
-  bytes, and settings that a policy or the agent refuses are `invalid`. An empty or
-  absent settings field takes the controller's default. A key that is not `name`,
-  for a container that no agent reports, is bound and waits for its container.
+  bytes, policies that conflict or need a value the settings do not give, settings
+  that are out of range or that the agent cannot apply, and a selection that
+  exceeds the limits of the agent protocol are `invalid`. An empty or absent
+  settings field takes the controller's default. A key that is not `name`, for a
+  container that no agent reports, is bound and waits for its container.
 
   `binding-change` takes a binding's `id`, the `revision` it was read at,
   `policies`, and optional `settings`, needs `bind`, and returns the binding. The
   grant must cover the binding and allow every policy in the request. Policies and
   settings replace the binding's whole selection. The binding keeps its ID, its
   key, and its consumer directory, and gets a new revision. A binding that does
-  not exist is `not-found`. A revision that is not the binding's is
+  not exist is `not-found`. A revision below 1, and policies and settings that a
+  `bind` refuses, are `invalid`. A revision that is not the binding's is
   `revision-differs`, also when the request selects what the binding holds.
 
   `unbind` takes either an `id` or an `agent` and a `key`, needs `bind`, and
@@ -116,8 +129,8 @@ description: >-
   `revision-differs`, the binding changed after the revision the request names;
   `invalid`, the request or its content is refused; `pending`, the change is saved
   and OpenBao has not applied it; and `failed`, the controller could not do the
-  request. A request that fails with any code but `pending` and `failed` leaves the
-  stored policies and bindings as they were.
+  request. A request that fails with any code but `pending` and `failed` leaves
+  the stored policies and bindings as they were.
 
   Repeating a request is safe. The same `policy-put` returns the policy at the
   revision it has. The same `bind` returns the binding, and applies a saved
@@ -140,11 +153,13 @@ description: >-
   Policy source and binding values are not secret. Each change is recorded with
   the subject `key:<label>`, as the operational events specification defines.
 validation-criteria: >-
-  A test compares each request and response type of the `operator` package, and its
-  vocabularies, with the schema, and fails when either has a field, a required
-  field, a type, or a value that the other lacks. A test records the lines that the
-  `operator` package and a running controller exchange over SSH and validates each
-  against the schema, with a success of every operation and every error code among
-  them. A test sends requests that a client can write by hand to the controller and
-  the schema, and both refuse the same ones. Controller tests cover the grant, the
-  repeat rules, the line limits, and a revocation during an open session.
+  A test compares each request and response type of the `operator` package, the
+  lines that carry them, and its vocabularies with the schema, and fails when
+  either has a field, a required field, a type, or a value that the other lacks. A
+  test records the lines that the `operator` package and a running controller
+  exchange over SSH and validates each against the schema, with a success of every
+  operation and every error code among them. A test sends requests that a client
+  can write by hand to the controller, valid and invalid ones of each kind that
+  the controller reports, and the schema and the controller agree on each.
+  Controller tests cover the grant, the repeat rules, the line limits, and a
+  revocation during an open session.

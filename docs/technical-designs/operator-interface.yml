@@ -61,10 +61,11 @@ proposed-design:
     `*`: adding the policy to it changes nothing, and removing it is refused. No
     operator request changes a grant.
   grant: >-
-    A grant lists allowed agents, allowed policy names, and actions. Each list holds
-    exact names, or the single entry `*` for all names, and an empty list permits
-    nothing. The actions are `read`, `bind`, and `policy-write`, and approval needs at
-    least one. Every request reads the key and its grant again, so that a revocation
+    A grant lists allowed agents, allowed policy names, and actions. The lists of
+    agents and policies each hold exact names, or the single entry `*` for all names,
+    and an empty one permits nothing. The actions are `read`, `bind`, and
+    `policy-write`, and approval needs at least one. Every request reads the key and
+    its grant again, so that a revocation
     or a grant edit holds for a session that is already open. A grant covers a binding
     when it allows the binding's agent and every policy it holds. `read` lists and
     returns only policies and bindings the grant covers. `bind` creates, changes, and

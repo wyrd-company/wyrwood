@@ -147,6 +147,62 @@ intact.
 returned `binding.Settings`. When the change succeeds, the controller revokes
 the old token and delivers a fresh assignment without restarting the container.
 
+## Write a client in another language
+
+A Go program uses the `operator` package. Any other program needs an SSH client
+library and the
+[operator message schema](schemas/operator-message.schema.json).
+
+1. Connect to the controller's SSH listener with public-key authentication and the
+   username `operator:<label>`. A label is 1 to 64 letters, digits, `.`, `_`, and
+   `-`, and starts with a letter or digit. Compare the SHA256 fingerprint of the
+   host key with a pinned one, and stop when it differs.
+
+2. An authentication failure means that the key is unknown, pending, rejected, or
+   revoked: the controller does not say which. An unknown key is then listed as
+   pending on **Operator keys**, where an operator approves it.
+
+3. Open the `wyrwood-operator` SSH subsystem. Send one JSON object per line, and
+   read one line for each, in the same order:
+
+   ```json
+   {"version":1,"operation":"policy-get","body":{"name":"sample-policy"}}
+   ```
+
+   `whoami` and `policy-list` take no `body`. Keep a request line under 1 MiB,
+   since a longer one ends the session with no answer, and accept a response line
+   of up to 16 MiB. Wait longer than 15 seconds for an answer: a request can wait
+   for another change. The controller closes a connection with no traffic for 10
+   minutes.
+
+4. Read `body` on success and `error` on failure. Decide on `error.code`, not on
+   `error.message`:
+
+   | Code | Meaning | What to do |
+   | --- | --- | --- |
+   | `not-approved` | The key was revoked. The session ends. | Present a new key. |
+   | `outside-grant` | The key's grant does not cover the request. | Ask an operator to change the grant. |
+   | `not-found` | The policy, binding, or approved agent does not exist. | Create or approve it. |
+   | `binding-differs` | The container key is bound to another selection. | Change the binding, or unbind it first. |
+   | `revision-differs` | The binding changed after you read it. | Read it again and decide again. |
+   | `invalid` | The request or its content is refused. `part` can name the part. | Correct the request. |
+   | `pending` | The change is saved, and OpenBao has not applied it. | See below. |
+   | `failed` | The controller could not do the request. | Try again later. |
+
+5. After `pending`, finish the change:
+
+   - Send the same `bind` again.
+   - For a `binding-change`, read the binding and send the change with the new
+     `revision`.
+   - After a `policy-put`, the policy is saved, and sending it again does not apply
+     it to the bindings that hold it. A binding has `applied` false until the
+     controller applies it, which it does when it issues the binding's next
+     credential. To apply it at once, send the binding's own selection with `bind`.
+
+Send every required field that the schema names. The controller does not report
+each one that is missing: a `policy-put` without `hcl` replaces the policy source
+with an empty one.
+
 ## Validate protocol and event payloads against schemas
 
 Use the published JSON Schemas when building tooling that reads or writes

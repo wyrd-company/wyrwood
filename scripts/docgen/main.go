@@ -1167,8 +1167,10 @@ func generateOperatorGoPage(root string) (string, error) {
 	buf.WriteString(generatedMarker + "\n\n")
 	buf.WriteString("Import path: `github.com/wyrd-company/wyrwood/operator`\n\n")
 	buf.WriteString("This reference is generated from the exported Go declarations and doc comments\n")
-	buf.WriteString("in `operator/`. A standalone operator SSH wire-protocol JSON Schema is tracked\n")
-	buf.WriteString("separately in [wyrd-company/wyrwood#169](https://github.com/wyrd-company/wyrwood/issues/169).\n\n")
+	buf.WriteString("in `operator/`. The [operator message schema](schemas/operator-message.schema.json)\n")
+	buf.WriteString("defines the lines that the package exchanges with the controller. To write a\n")
+	buf.WriteString("client without the package, see\n")
+	buf.WriteString("[Write a client in another language](developer-guides.md#write-a-client-in-another-language).\n\n")
 
 	if pkg.Doc != "" {
 		buf.WriteString("## Overview\n\n")

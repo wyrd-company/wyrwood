@@ -341,6 +341,7 @@ func TestTheSchemaAndTheControllerRefuseTheSameRequests(t *testing.T) {
 		{"invalid policy name", request("policy-put", `{"name":"Not_A_Slug","hcl":""}`), true},
 		{"repeated Transit key", request("policy-put", `{"name":"sample","hcl":"","ssh":{"transit-keys":["a","a"]}}`), true},
 		{"unknown key kind", request("bind", `{"agent":"sample-host","key":{"kind":"other","value":"app"},"policies":["sample"]}`), true},
+		{"empty key value", request("bind", `{"agent":"sample-host","key":{"kind":"name","value":""},"policies":["sample"]}`), true},
 		{"bind without policies", request("bind", `{`+target+`,"policies":[]}`), true},
 		{"repeated policy", request("bind", `{`+target+`,"policies":["sample","sample"]}`), true},
 		{"invalid lifetime", request("bind", `{`+target+`,"policies":["sample"],"settings":{"token-ttl":"30s"}}`), true},

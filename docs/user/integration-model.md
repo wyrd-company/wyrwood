@@ -38,7 +38,7 @@ one line for each. The
 [operator message schema](schemas/operator-message.schema.json)
 (`$id: https://wyrd.foo/wyrwood/schemas/operator-message.json`) defines every
 request, response, and error code. See
-[Validate protocol and event payloads against schemas](developer-guides.md#validate-protocol-and-event-payloads-against-schemas).
+[Write a client in another language](developer-guides.md#write-a-client-in-another-language).
 
 ## Grant boundaries and least privilege
 
