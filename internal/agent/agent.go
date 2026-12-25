@@ -15,7 +15,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"net"
 	"os"
 	"sort"
@@ -75,6 +74,9 @@ type Agent struct {
 	stopping      bool // guarded by mu; closes recreate admission before joining
 	mu            sync.Mutex
 	containers    map[string]engine.Container
+	// reported holds the consumer directory of each container in the last
+	// inventory sent, by container identifier.
+	reported      map[string]string
 	set           protocol.PolicySet
 	setLoaded     bool
 	known         map[string]bool
@@ -422,15 +424,15 @@ func (agent *Agent) containerDirectoryLocked(container engine.Container) string 
 	return agent.root.DirectoryPath(directoryName(bound, container))
 }
 
-// containerDirectoriesLocked returns the consumer directory of each observed
-// container. The inventory reports them, so a change of bindings that changes
-// one needs a new inventory.
-func (agent *Agent) containerDirectoriesLocked() map[string]string {
-	directories := make(map[string]string, len(agent.containers))
-	for id, container := range agent.containers {
-		directories[id] = agent.containerDirectoryLocked(container)
+// containerMovedLocked reports whether a container has another consumer
+// directory than the last inventory gave it.
+func (agent *Agent) containerMovedLocked() bool {
+	for id, directory := range agent.reported {
+		if container, ok := agent.containers[id]; ok && agent.containerDirectoryLocked(container) != directory {
+			return true
+		}
 	}
-	return directories
+	return false
 }
 
 // applyLocked makes consumer directories, sockets, and contract results
@@ -759,7 +761,6 @@ func (agent *Agent) applyPolicySet(ctx context.Context, set protocol.PolicySet) 
 		agent.logf("OpenBao endpoint invalid")
 	}
 	agent.mu.Lock()
-	directories := agent.containerDirectoriesLocked()
 	previous := map[string]protocol.Binding{}
 	for _, bound := range agent.set.Bindings {
 		previous[bound.Binding] = bound
@@ -796,7 +797,7 @@ func (agent *Agent) applyPolicySet(ctx context.Context, set protocol.PolicySet) 
 	agent.applyLocked(ctx)
 	agent.saveCacheLocked()
 	enforcement := agent.firstObservationsLocked()
-	moved := !maps.Equal(directories, agent.containerDirectoriesLocked())
+	moved := agent.containerMovedLocked()
 	agent.mu.Unlock()
 	if moved {
 		agent.sendInventory()
@@ -813,10 +814,12 @@ func (agent *Agent) retire(bound protocol.Binding) {
 		ContainerKey: events.ContainerKey(string(bound.Key.Kind), bound.Key.Value)})
 }
 
-// unbind retires a binding immediately on the controller's request.
+// unbind retires a binding immediately on the controller's request. It sends no
+// inventory: the controller can still hold the binding, and would answer with a
+// policy set that brings it back as a new one. The set that follows the removal
+// reports a container that moved.
 func (agent *Agent) unbind(ctx context.Context, id string) {
 	agent.mu.Lock()
-	directories := agent.containerDirectoriesLocked()
 	bound, ok := agent.bindingLocked(id)
 	if ok {
 		var kept []protocol.Binding
@@ -831,11 +834,7 @@ func (agent *Agent) unbind(ctx context.Context, id string) {
 		agent.saveCacheLocked()
 		agent.applyLocked(ctx)
 	}
-	moved := !maps.Equal(directories, agent.containerDirectoriesLocked())
 	agent.mu.Unlock()
-	if moved {
-		agent.sendInventory()
-	}
 	if ok {
 		agent.retire(bound)
 	} else {
@@ -959,6 +958,10 @@ func indexByte(value string, character byte) int {
 func (agent *Agent) inventory() protocol.Inventory {
 	agent.mu.Lock()
 	defer agent.mu.Unlock()
+	return agent.inventoryLocked()
+}
+
+func (agent *Agent) inventoryLocked() protocol.Inventory {
 	inventory := protocol.Inventory{Containers: []protocol.Container{}}
 	ids := make([]string, 0, len(agent.containers))
 	for id := range agent.containers {
@@ -977,16 +980,19 @@ func (agent *Agent) inventory() protocol.Inventory {
 func (agent *Agent) sendInventory() {
 	agent.mu.Lock()
 	session := agent.session
-	recreating := len(agent.recreating) > 0
-	agent.mu.Unlock()
 	// A recreate removes and creates a container; the inventory is sent
 	// once it finishes so the controller never sees the gap.
-	if recreating {
+	if session == nil || len(agent.recreating) > 0 {
+		agent.mu.Unlock()
 		return
 	}
-	if session != nil {
-		session.send(agent.inventory())
+	inventory := agent.inventoryLocked()
+	agent.reported = make(map[string]string, len(inventory.Containers))
+	for _, container := range inventory.Containers {
+		agent.reported[container.ID] = container.ConsumerDirectory
 	}
+	agent.mu.Unlock()
+	session.send(inventory)
 }
 
 func (agent *Agent) recordBinding(bound protocol.Binding, event events.Event) {

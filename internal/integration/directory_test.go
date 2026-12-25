@@ -168,12 +168,29 @@ func TestDirectoryBindingBeforeContainer(t *testing.T) {
 		}
 	}
 	eventually(t, "the replica in the inventory", 30*time.Second, reportedIn(filepath.Join(root, replica)))
-	if _, err := client.Bind(ctx, operator.BindRequest{Agent: "gate-host", Key: operator.Key{Kind: operator.KeyCompose, Value: "shop/api"},
-		Policies: selection.Policies, Settings: operator.Settings{AccessGroup: &group}, Directory: "shop-api"}); err != nil {
+	moved, err := client.Bind(ctx, operator.BindRequest{Agent: "gate-host", Key: operator.Key{Kind: operator.KeyCompose, Value: "shop/api"},
+		Policies: selection.Policies, Settings: operator.Settings{AccessGroup: &group}, Directory: "shop-api"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "the replica in the binding's directory", 15*time.Second, reportedIn(filepath.Join(root, "shop-api")))
 	if info, err := os.Lstat(filepath.Join(root, "shop-api", "vault.sock")); err != nil || info.Mode()&os.ModeSocket == 0 {
 		t.Fatalf("socket in the reported directory: %v", err)
+	}
+
+	// A removal in the web interface reports the replica in its own directory again,
+	// and leaves the container alone, also when the binding enforces its contract.
+	replicaID := strings.TrimSpace(run(t, "docker", "inspect", "--format", "{{.Id}}", replica))
+	if _, err := client.ChangeBinding(ctx, operator.BindingChange{ID: moved.ID, Revision: moved.Revision, Policies: moved.Policies,
+		Settings: operator.Settings{AccessGroup: &group, Enforcement: "recreate"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := controller.DeleteBinding(ctx, moved.ID, "gate-operator"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the replica in its own directory", 15*time.Second, reportedIn(filepath.Join(root, replica)))
+	time.Sleep(2 * time.Second)
+	if current := strings.TrimSpace(run(t, "docker", "inspect", "--format", "{{.Id}}", replica)); current != replicaID {
+		t.Fatal("the removal recreated the container")
 	}
 }

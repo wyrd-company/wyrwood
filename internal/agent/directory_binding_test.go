@@ -140,9 +140,11 @@ func TestDirectoryBindingServesItsContainer(t *testing.T) {
 	}
 }
 
-// A binding that moves a reported container to another directory, and an unbind
-// that moves it back, report the container again, so that the controller's setup
-// examples name the directory that exists. A set that moves none reports nothing.
+// A policy set that moves a reported container to another directory, or back,
+// reports the container again, so that the controller's setup examples name the
+// directory that exists. A set that moves none reports nothing. An unbind reports
+// nothing either: the controller can still hold the binding, and would answer an
+// inventory with a set that brings it back, for the agent to enforce as new.
 func TestAMovedContainerIsReportedAgain(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -150,13 +152,13 @@ func TestAMovedContainerIsReportedAgain(t *testing.T) {
 	instance := newRecreateAgent(t, engineFake)
 	bound := directoryBinding("shop-web")
 	engineFake.Add(shopContainer(bound, "shop-web-1", instance.root.DirectoryPath("shop-web-1")))
-	if err := instance.fullReconcile(ctx); err != nil {
-		t.Fatal(err)
-	}
 	session := &controllerSession{queue: make(chan protocol.Message, 64)}
 	instance.mu.Lock()
 	instance.session = session
 	instance.mu.Unlock()
+	if err := instance.fullReconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
 	reported := func() []string {
 		var directories []string
 		for {
@@ -170,6 +172,10 @@ func TestAMovedContainerIsReportedAgain(t *testing.T) {
 			}
 		}
 	}
+	own := []string{instance.root.DirectoryPath("shop-web-1")}
+	if got := reported(); !slices.Equal(got, own) {
+		t.Fatalf("reported directories before a binding = %v", got)
+	}
 	set := preparedSet("http://127.0.0.1:1", bound)
 	for _, step := range []struct {
 		name  string
@@ -178,8 +184,8 @@ func TestAMovedContainerIsReportedAgain(t *testing.T) {
 	}{
 		{"a binding with a directory", func() { instance.applyPolicySet(ctx, set) }, []string{instance.root.DirectoryPath("shop-web")}},
 		{"the same set", func() { instance.applyPolicySet(ctx, set) }, nil},
-		{"an unbind", func() { instance.unbind(ctx, bound.Binding) }, []string{instance.root.DirectoryPath("shop-web-1")}},
-		{"a set without the binding", func() { instance.applyPolicySet(ctx, preparedSet("http://127.0.0.1:1")) }, nil},
+		{"an unbind", func() { instance.unbind(ctx, bound.Binding) }, nil},
+		{"a set without the binding", func() { instance.applyPolicySet(ctx, preparedSet("http://127.0.0.1:1")) }, own},
 	} {
 		step.apply()
 		if got := reported(); !slices.Equal(got, step.want) {

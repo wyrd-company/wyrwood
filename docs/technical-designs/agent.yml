@@ -85,7 +85,8 @@ proposed-design:
   controller-session: >-
     The agent dials the controller over SSH with its key, verifies the pinned
     host key, and opens the `wyrwood` subsystem. It sends its inventory on
-    connect and after every reconcile, and receives policy and credential
+    connect, after every reconcile, and after a policy set that changes the consumer
+    directory of a reported container, and receives policy and credential
     messages. Reconnection uses bounded exponential backoff. A received policy
     set is written to `/var/lib/wyrwood/policy-cache.json` with owner-only
     mode. Only the version 2 effective-assignment cache is accepted; there is
