@@ -366,8 +366,10 @@ proposed-design:
     container matches, as it carries a name binding, and issues no credential
     until a container matches. The agent prepares the directory and both
     sockets, uses it for every container the binding governs, in place of a
-    directory named after the container, and keeps it for that binding alone: a
-    container whose name is the directory, governed by another binding, gets no
+    directory named after the container, and keeps it for that binding alone.
+    When a change of bindings moves a reported container to another directory,
+    the agent sends its inventory again, so that setup examples name the
+    directory that exists. A container whose name is the directory, governed by another binding, gets no
     consumer directory and reports consumer-directory. A removed container's
     token is revoked and the directory and sockets stay, as for a name binding.
     The operator protocol, and so wyrwood bind, carries an optional directory

@@ -74,9 +74,10 @@ decision-outcome:
       mistaken for the subject of someone who signed in through OIDC.
     repeat-with-another-selection: >-
       A bind on a key that is bound to the same selection returns the binding. A
-      bind with another selection fails and changes nothing, so that a script
-      cannot read a binding as what it asked for when it is not. Changing a
-      selection is an explicit unbind and bind.
+      bind with another selection, or with a directory name that the binding does
+      not have, fails and changes nothing, so that a script cannot read a binding
+      as what it asked for when it is not. Changing a selection is an explicit
+      unbind and bind.
 expected-outcomes:
   positive:
     - A script or a program can make a policy and a binding from end to end.

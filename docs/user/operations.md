@@ -214,12 +214,13 @@ wyrwood bind --agent sample-host --key compose:shop/web \
   --directory shop-web --policy sample-policy
 ```
 
-The option follows the rules of the **Directory name** field, with one
-difference: `wyrwood bind` does not require it. Without it, a bind of a key other
-than `name`, for a container no agent reports, is stored and waits: the agent
-prepares nothing until it reports a container with the key, and then names the
-directory after that container. To give that binding a directory name, unbind it
-and bind it again.
+The option needs a controller of the same release or a later one: an earlier
+controller answers `the request is not valid`. It follows the rules of the
+**Directory name** field, with one difference: `wyrwood bind` does not require
+it. Without it, a bind of a key other than `name`, for a container no agent
+reports, is stored and waits: the agent prepares nothing until it reports a
+container with the key, and then names the directory after that container. To
+give that binding a directory name, unbind it and bind it again.
 
 The policy and binding screens keep their actions at the top and split their
 content into tabs. A tab that holds something you should read says **Needs

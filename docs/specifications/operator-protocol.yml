@@ -98,14 +98,15 @@ description: >-
   that is not `name`. With one, the agent prepares the directory and its sockets
   before a container with the key exists, and every container the binding governs
   uses it. A `directory` is 1 to 255 bytes of letters, digits, `.`, `_`, and `-`,
-  and starts with a letter or digit. `invalid`, with the `part` `key`, reports a
-  name that breaks this rule, a name on a `name` key, whose value names its
-  directory, and a name that another binding on the agent uses. Without a
-  `directory`, a key that is not `name`, for a container that no agent reports, is
-  bound and waits for its container to name the directory. The directory is fixed
-  when the binding is created: `binding-change` takes none and keeps it. A
-  controller of an earlier release refuses the field as unknown, so a client sends
-  it only to name a directory.
+  and starts with a letter or digit. The controller reads an empty one as absent,
+  and the schema refuses it, so a client leaves the field out. `invalid`, with the
+  `part` `key`, reports a name that breaks this rule, a name on a `name` key,
+  whose value names its directory, and a name that another binding on the agent
+  uses. Without a `directory`, a key that is not `name`, for a container that no
+  agent reports, is bound and waits for its container to name the directory. The
+  directory is fixed when the binding is created: `binding-change` takes none and
+  keeps it. A controller of an earlier release refuses the field as unknown, so a
+  client sends it only to name a directory.
 
   `binding-change` takes a binding's `id`, the `revision` it was read at,
   `policies`, and optional `settings`, needs `bind`, and returns the binding. The
