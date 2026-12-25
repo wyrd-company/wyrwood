@@ -364,7 +364,7 @@ type bindingsProjection struct {
 
 func runBind(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	name := "bind"
-	selected, positional, problem := parseOptions(args, optionOutput|optionConfig|optionAgent|optionKey|optionPolicy|optionAccessGroup|optionValue|optionTokenTTL|optionTokenMaxTTL|optionEnforcement)
+	selected, positional, problem := parseOptions(args, optionOutput|optionConfig|optionAgent|optionKey|optionPolicy|optionAccessGroup|optionValue|optionTokenTTL|optionTokenMaxTTL|optionEnforcement|optionDirectory)
 	if selected.help {
 		_, _ = io.WriteString(stdout, operatorHelp)
 		return exitSuccess
@@ -374,6 +374,11 @@ func runBind(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	key, err := operator.ParseKey(selected.text("--key"))
 	if err != nil {
+		return writeFailure(stderr, selected.output, name, failureUsage)
+	}
+	directory := selected.text("--directory")
+	if directory == "" && selected.strings["--directory"] != nil {
+		// An empty name, as from an unset variable, must not bind without one.
 		return writeFailure(stderr, selected.output, name, failureUsage)
 	}
 	settings := operator.Settings{TokenTTL: selected.text("--token-ttl"), TokenMaxTTL: selected.text("--token-max-ttl"), Enforcement: selected.text("--enforcement")}
@@ -403,7 +408,7 @@ func runBind(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return status
 	}
 	defer client.Close()
-	bound, err := client.Bind(ctx, operator.BindRequest{Agent: selected.text("--agent"), Key: key, Policies: selected.strings["--policy"], Settings: settings})
+	bound, err := client.Bind(ctx, operator.BindRequest{Agent: selected.text("--agent"), Key: key, Policies: selected.strings["--policy"], Settings: settings, Directory: directory})
 	if err != nil {
 		return writeOperatorFailure(stderr, selected.output, name, err)
 	}
@@ -479,6 +484,9 @@ func runBinding(ctx context.Context, args []string, stdout, stderr io.Writer) in
 func writeBinding(output io.Writer, binding operator.Binding) {
 	_, _ = fmt.Fprintf(output, "Binding:   %s\nAgent:     %s\nKey:       %s:%s\nPolicies:  %s\nReadiness: %s\n", binding.ID, binding.Agent,
 		binding.Key.Kind, binding.Key.Value, strings.Join(binding.Policies, ", "), binding.Status.Readiness)
+	if binding.Directory != "" {
+		_, _ = fmt.Fprintf(output, "Directory: %s\n", binding.Directory)
+	}
 	if len(binding.Status.Reasons) > 0 {
 		_, _ = fmt.Fprintf(output, "Reasons:   %s\n", strings.Join(binding.Status.Reasons, ", "))
 	}

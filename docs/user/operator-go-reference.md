@@ -85,8 +85,9 @@ var (
 	ErrOutsideGrant = errors.New("outside this key's grant")
 	// ErrNotFound means the policy or binding does not exist.
 	ErrNotFound = errors.New("not found")
-	// ErrBindingDiffers means the container key is bound to another selection.
-	ErrBindingDiffers = errors.New("the container key is bound to another selection")
+	// ErrBindingDiffers means the container key is bound to another selection or
+	// directory.
+	ErrBindingDiffers = errors.New("the container key is bound to another selection or directory")
 	// ErrRevisionDiffers means the binding changed after the revision the request
 	// names. Read the binding again before you decide on the change.
 	ErrRevisionDiffers = errors.New("the binding changed after the revision the request names")
@@ -231,6 +232,16 @@ type BindRequest struct {
 	Key      Key      `json:"key"`
 	Policies []string `json:"policies"`
 	Settings Settings `json:"settings"`
+	// Directory names the consumer directory of a key that is not KeyName, so
+	// that the agent prepares the directory and its sockets before a container
+	// with the key exists. It is 1 to 255 letters, digits, '.', '_', and '-',
+	// starts with a letter or digit, and is unique on the agent. A KeyName key
+	// takes none, since its value names the directory. Without it, a key that no
+	// agent reports waits for its container, and a binding that exists is
+	// returned with the directory it has. A binding with another directory, or
+	// with none, fails with ErrBindingDiffers. A controller older than this field
+	// refuses it with ErrInvalid.
+	Directory string `json:"directory,omitempty"`
 }
 ```
 
@@ -240,6 +251,7 @@ type BindRequest struct {
 | `Key` | `Key` | `key` |
 | `Policies` | `[]string` | `policies` |
 | `Settings` | `Settings` | `settings` |
+| `Directory` | `string` | `directory,omitempty` |
 
 ### `Binding`
 
@@ -247,14 +259,16 @@ Binding is one binding with its readiness.
 
 ```go
 type Binding struct {
-	ID       string        `json:"id"`
-	Agent    string        `json:"agent"`
-	Key      Key           `json:"key"`
-	Policies []string      `json:"policies"`
-	Settings Settings      `json:"settings"`
-	Revision int           `json:"revision"`
-	Applied  bool          `json:"applied"`
-	Status   BindingStatus `json:"status"`
+	ID    string `json:"id"`
+	Agent string `json:"agent"`
+	Key   Key    `json:"key"`
+	// Directory is the consumer directory name the binding was given, or empty.
+	Directory string        `json:"directory,omitempty"`
+	Policies  []string      `json:"policies"`
+	Settings  Settings      `json:"settings"`
+	Revision  int           `json:"revision"`
+	Applied   bool          `json:"applied"`
+	Status    BindingStatus `json:"status"`
 }
 ```
 
@@ -263,6 +277,7 @@ type Binding struct {
 | `ID` | `string` | `id` |
 | `Agent` | `string` | `agent` |
 | `Key` | `Key` | `key` |
+| `Directory` | `string` | `directory,omitempty` |
 | `Policies` | `[]string` | `policies` |
 | `Settings` | `Settings` | `settings` |
 | `Revision` | `int` | `revision` |

@@ -126,7 +126,8 @@ proposed-design:
     An approved agent opens the `wyrwood` SSH subsystem and exchanges
     newline-delimited JSON messages as defined by the agent-controller
     protocol specification. The agent reports its complete container inventory
-    on connect and on every engine event. The controller matches each reported
+    on connect, on every engine event, and when a policy set changes a container's
+    consumer directory. The controller matches each reported
     container against bindings by key precedence, returns the policy revision,
     contract, OpenBao address and CA, and for each bound container its
     AppRole role identifier and a response-wrapped secret identifier with a

@@ -207,10 +207,20 @@ removed; the directory and sockets stay. Another binding on the same agent
 cannot use the directory name, and the binding keeps it until you unbind. The
 **Status** tab and the binding's facts show the directory name.
 
-`wyrwood bind` takes no directory name. Its bind of a key other than `name`, for
-a container no agent reports, is stored and waits: the agent prepares nothing
-until it reports a container with the key, and then names the directory after
-that container.
+A script does the same with `--directory`:
+
+```bash
+wyrwood bind --agent sample-host --key compose:shop/web \
+  --directory shop-web --policy sample-policy
+```
+
+The option needs a controller of the same release or a later one: an earlier
+controller answers `the request is not valid`. It follows the rules of the
+**Directory name** field, with one difference: `wyrwood bind` does not require
+it. Without it, a bind of a key other than `name`, for a container no agent
+reports, is stored and waits: the agent prepares nothing until it reports a
+container with the key, and then names the directory after that container. To
+give that binding a directory name, unbind it and bind it again.
 
 The policy and binding screens keep their actions at the top and split their
 content into tabs. A tab that holds something you should read says **Needs
@@ -224,7 +234,8 @@ environment values and custom mount target. Run them on the selected agent
 host when creating the container, and keep your application's other options.
 
 The host source comes from the agent's configured consumers root and the
-actual container name. The agent manages this directory. Let the agent create
+binding's directory name, or the actual container name when the binding has
+none. The agent manages this directory. Let the agent create
 it before starting the container; the Compose fragment disables automatic
 host-path creation. The examples do not include application commands, ports,
 networks, or unrelated mounts. They do not change an existing container.
@@ -366,8 +377,9 @@ wyrwood unbind --agent sample-host \
 ```
 
 Each command is safe to run again. A `bind` with the selection the key already
-has returns that binding. A `bind` with another selection fails with exit status
-10 and changes nothing. To change a binding without taking its container's
+has returns that binding. A `bind` with another selection, or with a
+`--directory` that the binding does not have, fails with exit status 10 and
+changes nothing. To change a binding without taking its container's
 sockets away, a program changes it with the Go package, below. An `unbind` of a
 binding that is not there succeeds. A binding reports the same readiness as its
 **Status** tab, so a script can wait for `ready` before it starts the container.

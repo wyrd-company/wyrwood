@@ -208,6 +208,8 @@ func TestOperatorExchangesMatchTheSchema(t *testing.T) {
 		read, err := client.GetBinding(ctx, bound.ID)
 		return err == nil && read.Status.Outcome != "" && len(read.Status.Containers) == 1
 	})
+	_, err = client.Bind(ctx, operator.BindRequest{Agent: "sample-host", Key: operator.Key{Kind: operator.KeyCompose, Value: "shop/web"}, Policies: []string{"sample"}, Directory: "shop-web"})
+	must("Bind() with a directory name", err)
 	_, err = client.ListBindings(ctx, operator.BindingList{Agent: "sample-host"})
 	must("ListBindings()", err)
 	_, err = client.ListBindings(ctx, operator.BindingList{})
@@ -328,6 +330,7 @@ func TestTheSchemaAndTheControllerRefuseTheSameRequests(t *testing.T) {
 		{"no body where none is needed", `{"version":1,"operation":"policy-list"}`, false},
 		{"bind without settings", request("bind", `{`+target+`,"policies":["sample"]}`), false},
 		{"bind with empty settings", request("bind", `{`+target+`,"policies":["sample"],"settings":{"token-ttl":"","token-max-ttl":"","enforcement":""}}`), false},
+		{"bind with a directory name", request("bind", `{"agent":"sample-host","key":{"kind":"compose","value":"shop/web"},"policies":["sample"],"directory":"shop-web"}`), false},
 		{"list of every agent", request("binding-list", `{}`), false},
 		{"unbind by key", request("unbind", `{`+target+`}`), false},
 
@@ -346,6 +349,9 @@ func TestTheSchemaAndTheControllerRefuseTheSameRequests(t *testing.T) {
 		{"repeated policy", request("bind", `{`+target+`,"policies":["sample","sample"]}`), true},
 		{"invalid lifetime", request("bind", `{`+target+`,"policies":["sample"],"settings":{"token-ttl":"30s"}}`), true},
 		{"invalid enforcement", request("bind", `{`+target+`,"policies":["sample"],"settings":{"enforcement":"never"}}`), true},
+		{"directory name for a name key", request("bind", `{`+target+`,"policies":["sample"],"directory":"app"}`), true},
+		{"invalid directory name", request("bind", `{"agent":"sample-host","key":{"kind":"compose","value":"shop/api"},"policies":["sample"],"directory":"shop/api"}`), true},
+		{"directory name on a change", request("binding-change", `{"id":"b-1","revision":1,"policies":["sample"],"directory":"shop-web"}`), true},
 		{"change without a revision", request("binding-change", `{"id":"b-1","policies":["sample"]}`), true},
 		{"unbind that selects nothing", request("unbind", `{}`), true},
 		{"unbind by ID and by key", request("unbind", `{"id":"b-1",`+target+`}`), true},

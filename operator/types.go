@@ -231,6 +231,16 @@ type BindRequest struct {
 	Key      Key      `json:"key"`
 	Policies []string `json:"policies"`
 	Settings Settings `json:"settings"`
+	// Directory names the consumer directory of a key that is not KeyName, so
+	// that the agent prepares the directory and its sockets before a container
+	// with the key exists. It is 1 to 255 letters, digits, '.', '_', and '-',
+	// starts with a letter or digit, and is unique on the agent. A KeyName key
+	// takes none, since its value names the directory. Without it, a key that no
+	// agent reports waits for its container, and a binding that exists is
+	// returned with the directory it has. A binding with another directory, or
+	// with none, fails with ErrBindingDiffers. A controller older than this field
+	// refuses it with ErrInvalid.
+	Directory string `json:"directory,omitempty"`
 }
 
 // BindingChange replaces one binding's policies and settings. The change applies
@@ -256,14 +266,16 @@ type BindingChange struct {
 
 // Binding is one binding with its readiness.
 type Binding struct {
-	ID       string        `json:"id"`
-	Agent    string        `json:"agent"`
-	Key      Key           `json:"key"`
-	Policies []string      `json:"policies"`
-	Settings Settings      `json:"settings"`
-	Revision int           `json:"revision"`
-	Applied  bool          `json:"applied"`
-	Status   BindingStatus `json:"status"`
+	ID    string `json:"id"`
+	Agent string `json:"agent"`
+	Key   Key    `json:"key"`
+	// Directory is the consumer directory name the binding was given, or empty.
+	Directory string        `json:"directory,omitempty"`
+	Policies  []string      `json:"policies"`
+	Settings  Settings      `json:"settings"`
+	Revision  int           `json:"revision"`
+	Applied   bool          `json:"applied"`
+	Status    BindingStatus `json:"status"`
 }
 
 // BindingList selects bindings. An empty Agent selects every agent in the grant.

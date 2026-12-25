@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -26,6 +27,7 @@ import (
 	"github.com/wyrd-company/wyrwood/internal/openbao/baotest"
 	"github.com/wyrd-company/wyrwood/internal/policy"
 	"github.com/wyrd-company/wyrwood/internal/protocol"
+	"github.com/wyrd-company/wyrwood/operator"
 )
 
 // TestDirectoryBindingBeforeContainer binds a Compose key with a directory name
@@ -84,7 +86,10 @@ func TestDirectoryBindingBeforeContainer(t *testing.T) {
 	if _, err := controller.CreateBindingFor(ctx, wyrwoodcontroller.BindingTarget{Agent: "gate-host", Key: key}, selection, "gate-operator"); err == nil {
 		t.Fatal("a binding with no directory name was accepted for an unreported key")
 	}
-	bound, err := controller.CreateBindingFor(ctx, wyrwoodcontroller.BindingTarget{Agent: "gate-host", Key: key, Directory: directoryName}, selection, "gate-operator")
+	// The public operator client binds it, as a script that sets up the service does.
+	client := operatorClient(t, controller, filepath.Join(base, "operator", "key"), "teal")
+	bound, err := client.Bind(ctx, operator.BindRequest{Agent: "gate-host", Key: operator.Key{Kind: operator.KeyCompose, Value: key.Value},
+		Policies: selection.Policies, Settings: operator.Settings{AccessGroup: &group}, Directory: directoryName})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,6 +128,12 @@ func TestDirectoryBindingBeforeContainer(t *testing.T) {
 		return err == nil && got.Readiness == wyrwoodcontroller.ReadinessReady && len(got.Consumers) == 1 &&
 			got.Consumers[0].ContainerID == identifier && got.Consumers[0].Directory == directory && got.Outcome == protocol.OutcomeConforming
 	})
+	// The setup examples of the web interface take their mount source from here.
+	if containers, _, err := controller.Store().Inventory(ctx, "gate-host"); err != nil || !slices.ContainsFunc(containers, func(container protocol.Container) bool {
+		return container.ID == identifier && container.ConsumerDirectory == directory
+	}) {
+		t.Fatalf("reported containers = %+v, %v", containers, err)
+	}
 	if _, err := os.Stat(filepath.Join(root, name)); !os.IsNotExist(err) {
 		t.Fatalf("a directory named after the container: %v", err)
 	}
@@ -140,5 +151,46 @@ func TestDirectoryBindingBeforeContainer(t *testing.T) {
 	})
 	if info, err := os.Lstat(vaultSocket); err != nil || info.Mode()&os.ModeSocket == 0 {
 		t.Fatalf("socket after removal: %v", err)
+	}
+
+	// A replica that ran before the bind is reported in its new directory, so that
+	// a copied setup names a source that exists.
+	const replica = "shop-api-1"
+	t.Cleanup(func() { _ = exec.Command("docker", "rm", "--force", replica).Run() })
+	run(t, "docker", "run", "--detach", "--name", replica, "--entrypoint", "sleep",
+		"--label", "com.docker.compose.project=shop", "--label", "com.docker.compose.service=api", image, "3600")
+	reportedIn := func(path string) func() bool {
+		return func() bool {
+			containers, _, err := controller.Store().Inventory(ctx, "gate-host")
+			return err == nil && slices.ContainsFunc(containers, func(container protocol.Container) bool {
+				return container.Name == replica && container.ConsumerDirectory == path
+			})
+		}
+	}
+	eventually(t, "the replica in the inventory", 30*time.Second, reportedIn(filepath.Join(root, replica)))
+	moved, err := client.Bind(ctx, operator.BindRequest{Agent: "gate-host", Key: operator.Key{Kind: operator.KeyCompose, Value: "shop/api"},
+		Policies: selection.Policies, Settings: operator.Settings{AccessGroup: &group}, Directory: "shop-api"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the replica in the binding's directory", 15*time.Second, reportedIn(filepath.Join(root, "shop-api")))
+	if info, err := os.Lstat(filepath.Join(root, "shop-api", "vault.sock")); err != nil || info.Mode()&os.ModeSocket == 0 {
+		t.Fatalf("socket in the reported directory: %v", err)
+	}
+
+	// A removal in the web interface reports the replica in its own directory again,
+	// and leaves the container alone, also when the binding enforces its contract.
+	replicaID := strings.TrimSpace(run(t, "docker", "inspect", "--format", "{{.Id}}", replica))
+	if _, err := client.ChangeBinding(ctx, operator.BindingChange{ID: moved.ID, Revision: moved.Revision, Policies: moved.Policies,
+		Settings: operator.Settings{AccessGroup: &group, Enforcement: "recreate"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := controller.DeleteBinding(ctx, moved.ID, "gate-operator"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the replica in its own directory", 15*time.Second, reportedIn(filepath.Join(root, replica)))
+	time.Sleep(2 * time.Second)
+	if current := strings.TrimSpace(run(t, "docker", "inspect", "--format", "{{.Id}}", replica)); current != replicaID {
+		t.Fatal("the removal recreated the container")
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -136,6 +137,29 @@ func TestOperatorCommandsEndToEnd(t *testing.T) {
 	if differs.status != exitDiffers || !strings.Contains(differs.stderr, "another selection") {
 		t.Fatalf("bind with another selection = %+v", differs)
 	}
+	compose := []string{"bind", "--agent", agentName, "--key", "compose:shop/web", "--policy", "base-policy", config, "--directory"}
+	if prepared := runCommand(t, "", append(slices.Clone(compose), "shop-web")...); prepared.status != exitSuccess || !strings.Contains(prepared.stdout, "\nDirectory: shop-web\n") {
+		t.Fatalf("bind with a directory name = %+v", prepared)
+	}
+	if other := runCommand(t, "", append(slices.Clone(compose), "other")...); other.status != exitDiffers || !strings.Contains(other.stderr, "directory name") {
+		t.Fatalf("bind with another directory name = %+v", other)
+	}
+	var withDirectory bindingProjection
+	again := runCommand(t, "", append(slices.Clone(compose), "shop-web", "--output", "json")...)
+	if err := json.Unmarshal([]byte(again.stdout), &withDirectory); err != nil || withDirectory.Binding.Directory != "shop-web" {
+		t.Fatalf("repeat bind with a directory name = %+v, %v", again, err)
+	}
+	for name, attempt := range map[string][]string{
+		"invalid":  {"bind", "--agent", agentName, "--key", "compose:shop/api", "--policy", "base-policy", config, "--directory", "shop/api"},
+		"name key": {"bind", "--agent", agentName, "--key", "name:api", "--policy", "base-policy", config, "--directory", "api"},
+	} {
+		if refused := runCommand(t, "", attempt...); refused.status != exitUsage || !strings.Contains(refused.stderr, "directory name") {
+			t.Fatalf("bind with a directory name, %s = %+v", name, refused)
+		}
+	}
+	if removed := runCommand(t, "", "unbind", withDirectory.Binding.ID, config); removed.status != exitSuccess {
+		t.Fatalf("unbind = %+v", removed)
+	}
 	outside := runCommand(t, "", "bind", "--agent", "other-host", "--key", "name:app", "--policy", "base-policy", config, "--output", "json")
 	if outside.status != exitOutsideGrant || !strings.Contains(outside.stderr, `"outside-grant"`) {
 		t.Fatalf("bind outside the grant = %+v", outside)
@@ -235,6 +259,8 @@ func TestOperatorCommandUsageAndStateFailures(t *testing.T) {
 		"bind checks its key":    {[]string{"bind", "--agent", "sample", "--key", "bad", "--policy", "sample", config}, exitUsage},
 		"bind checks its group":  {[]string{"bind", "--agent", "sample", "--key", "name:app", "--policy", "sample", "--access-group", "-1", config}, exitUsage},
 		"bind checks its value":  {[]string{"bind", "--agent", "sample", "--key", "name:app", "--policy", "sample", "--value", "novalue", config}, exitUsage},
+		"bind needs a name":      {[]string{"bind", "--agent", "sample", "--key", "compose:shop/web", "--policy", "sample", "--directory", "", config}, exitUsage},
+		"bind takes one name":    {[]string{"bind", "--agent", "sample", "--key", "compose:shop/web", "--policy", "sample", "--directory", "a", "--directory", "b", config}, exitUsage},
 		"bind refuses a repeat":  {[]string{"bind", "--agent", "sample", "--agent", "other", "--key", "name:app", "--policy", "sample", config}, exitUsage},
 		"unbind needs a target":  {[]string{"unbind", config}, exitUsage},
 		"unbind takes one form":  {[]string{"unbind", "b-1", "--agent", "sample", "--key", "name:app", config}, exitUsage},

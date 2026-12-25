@@ -74,6 +74,9 @@ type Agent struct {
 	stopping      bool // guarded by mu; closes recreate admission before joining
 	mu            sync.Mutex
 	containers    map[string]engine.Container
+	// reported holds the consumer directory of each container in the last
+	// inventory sent, by container identifier.
+	reported      map[string]string
 	set           protocol.PolicySet
 	setLoaded     bool
 	known         map[string]bool
@@ -419,6 +422,17 @@ func directoryName(bound protocol.Binding, container engine.Container) string {
 func (agent *Agent) containerDirectoryLocked(container engine.Container) string {
 	bound, _ := agent.governingLocked(container)
 	return agent.root.DirectoryPath(directoryName(bound, container))
+}
+
+// containerMovedLocked reports whether a container has another consumer
+// directory than the last inventory gave it.
+func (agent *Agent) containerMovedLocked() bool {
+	for id, directory := range agent.reported {
+		if container, ok := agent.containers[id]; ok && agent.containerDirectoryLocked(container) != directory {
+			return true
+		}
+	}
+	return false
 }
 
 // applyLocked makes consumer directories, sockets, and contract results
@@ -783,7 +797,11 @@ func (agent *Agent) applyPolicySet(ctx context.Context, set protocol.PolicySet) 
 	agent.applyLocked(ctx)
 	agent.saveCacheLocked()
 	enforcement := agent.firstObservationsLocked()
+	moved := agent.containerMovedLocked()
 	agent.mu.Unlock()
+	if moved {
+		agent.sendInventory()
+	}
 	for _, bound := range retired {
 		agent.retire(bound)
 	}
@@ -796,7 +814,10 @@ func (agent *Agent) retire(bound protocol.Binding) {
 		ContainerKey: events.ContainerKey(string(bound.Key.Kind), bound.Key.Value)})
 }
 
-// unbind retires a binding immediately on the controller's request.
+// unbind retires a binding immediately on the controller's request. It sends no
+// inventory: the controller can still hold the binding, and would answer with a
+// policy set that brings it back as a new one. The set that follows the removal
+// reports a container that moved.
 func (agent *Agent) unbind(ctx context.Context, id string) {
 	agent.mu.Lock()
 	bound, ok := agent.bindingLocked(id)
@@ -937,6 +958,10 @@ func indexByte(value string, character byte) int {
 func (agent *Agent) inventory() protocol.Inventory {
 	agent.mu.Lock()
 	defer agent.mu.Unlock()
+	return agent.inventoryLocked()
+}
+
+func (agent *Agent) inventoryLocked() protocol.Inventory {
 	inventory := protocol.Inventory{Containers: []protocol.Container{}}
 	ids := make([]string, 0, len(agent.containers))
 	for id := range agent.containers {
@@ -955,16 +980,20 @@ func (agent *Agent) inventory() protocol.Inventory {
 func (agent *Agent) sendInventory() {
 	agent.mu.Lock()
 	session := agent.session
-	recreating := len(agent.recreating) > 0
-	agent.mu.Unlock()
 	// A recreate removes and creates a container; the inventory is sent
 	// once it finishes so the controller never sees the gap.
-	if recreating {
+	if session == nil || len(agent.recreating) > 0 {
+		agent.mu.Unlock()
 		return
 	}
-	if session != nil {
-		session.send(agent.inventory())
+	inventory := agent.inventoryLocked()
+	agent.reported = make(map[string]string, len(inventory.Containers))
+	for _, container := range inventory.Containers {
+		agent.reported[container.ID] = container.ConsumerDirectory
 	}
+	// Queued under the lock, so that the last inventory sent is the last one built.
+	session.send(inventory)
+	agent.mu.Unlock()
 }
 
 func (agent *Agent) recordBinding(bound protocol.Binding, event events.Event) {

@@ -1086,7 +1086,7 @@ var exitCodeMeanings = map[string]string{
 	"exitHostKeyChange": "Controller host-key fingerprint mismatched or was not accepted.",
 	"exitOutsideGrant":  "Operator key request is outside its grant.",
 	"exitNotFound":      "Requested policy or binding does not exist.",
-	"exitDiffers":       "Container key is already bound to a different selection.",
+	"exitDiffers":       "Container key is already bound to a different selection or directory name.",
 }
 
 func extractCLIExitCodes(path string) ([]exitCodeEntry, error) {

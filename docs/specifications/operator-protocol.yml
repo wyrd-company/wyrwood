@@ -92,8 +92,21 @@ description: >-
   bytes, policies that conflict or need a value the settings do not give, settings
   that are out of range or that the agent cannot apply, and a selection that
   exceeds the limits of the agent protocol are `invalid`. An empty or absent
-  settings field takes the controller's default. A key that is not `name`, for a
-  container that no agent reports, is bound and waits for its container.
+  settings field takes the controller's default.
+
+  `bind` also takes an optional `directory`, the consumer directory name of a key
+  that is not `name`. With one, the agent prepares the directory and its sockets
+  before a container with the key exists, and every container the binding governs
+  uses it. A `directory` is 1 to 255 bytes of letters, digits, `.`, `_`, and `-`,
+  and starts with a letter or digit. The controller reads an empty one as absent,
+  and the schema refuses it, so a client leaves the field out. `invalid`, with the
+  `part` `key`, reports a name that breaks this rule, a name on a `name` key,
+  whose value names its directory, and a name that another binding on the agent
+  uses. Without a `directory`, a key that is not `name`, for a container that no
+  agent reports, is bound and waits for its container to name the directory. The
+  directory is fixed when the binding is created: `binding-change` takes none and
+  keeps it. A controller of an earlier release refuses the field as unknown, so a
+  client sends it only to name a directory.
 
   `binding-change` takes a binding's `id`, the `revision` it was read at,
   `policies`, and optional `settings`, needs `bind`, and returns the binding. The
@@ -110,14 +123,15 @@ description: >-
   container's token can stay valid until it expires, and `warning` describes a
   part of the removal that did not finish.
 
-  A binding in a response carries its selection, its `revision`, `applied`, which
-  says whether OpenBao holds the current selection, and `status`. The status
-  states its `readiness`: `ready` when each matched container has its directory,
-  sockets, and token and conforms, `waiting` when a step is still to come,
-  `failed` when the setup needs a change, and `unknown` when the agent is not
-  connected. `reasons` names what keeps the binding from being ready. The fields
-  `consumers`, `token`, `outcome`, `failed-items`, `reason`, and `last-error` have
-  the meaning they have in the agent's `binding-status` message.
+  A binding in a response carries its selection, the `directory` it was given, if
+  any, its `revision`, `applied`, which says whether OpenBao holds the current
+  selection, and `status`. The status states its `readiness`: `ready` when each
+  matched container has its directory, sockets, and token and conforms, `waiting`
+  when a step is still to come, `failed` when the setup needs a change, and
+  `unknown` when the agent is not connected. `reasons` names what keeps the
+  binding from being ready. The fields `consumers`, `token`, `outcome`,
+  `failed-items`, `reason`, and `last-error` have the meaning they have in the
+  agent's `binding-status` message.
 
   An error has a `code`, a `message` for a person, and a `part` when the failure
   is about one part of the request: `name`, `openbao`, `ssh`, `contract`, `key`,
@@ -125,7 +139,7 @@ description: >-
   The codes are `not-approved`, the key is no longer approved, and the controller
   ends the session after this answer; `outside-grant`, the grant does not cover
   the request; `not-found`, the policy, binding, or approved agent does not exist;
-  `binding-differs`, the container key is bound to another selection;
+  `binding-differs`, the container key is bound to another selection or directory;
   `revision-differs`, the binding changed after the revision the request names;
   `invalid`, the request or its content is refused; `pending`, the change is saved
   and OpenBao has not applied it; and `failed`, the controller could not do the
@@ -135,10 +149,13 @@ description: >-
   Repeating a request is safe. The same `policy-put` returns the policy at the
   revision it has. The same `bind` returns the binding, and applies a saved
   selection that OpenBao has not applied. A `bind` of a bound key with another
-  selection is `binding-differs`. A `binding-change` that succeeded and is sent
-  again is `revision-differs`; sent with the binding's current revision, it
-  changes nothing and applies a saved selection that OpenBao has not applied. An
-  `unbind` of a binding that does not exist succeeds with `removed` false.
+  selection is `binding-differs`, and so is one with a `directory` that is not the
+  binding's, also when the binding has none. A `bind` without a `directory`
+  returns the binding whatever directory it has. A `binding-change` that succeeded
+  and is sent again is `revision-differs`; sent with the binding's current
+  revision, it changes nothing and applies a saved selection that OpenBao has not
+  applied. An `unbind` of a binding that does not exist succeeds with `removed`
+  false.
 
   After `pending`, a `bind` is finished by the same request. A `binding-change` is
   finished by the same change with the revision that `binding-get` then returns,

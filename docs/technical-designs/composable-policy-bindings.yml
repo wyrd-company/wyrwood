@@ -366,14 +366,17 @@ proposed-design:
     container matches, as it carries a name binding, and issues no credential
     until a container matches. The agent prepares the directory and both
     sockets, uses it for every container the binding governs, in place of a
-    directory named after the container, and keeps it for that binding alone: a
-    container whose name is the directory, governed by another binding, gets no
-    consumer directory and reports consumer-directory. A removed container's
-    token is revoked and the directory and sockets stay, as for a name binding.
-    The operator protocol, and so wyrwood bind, carries no directory name: its
-    bind of a key that is not name, for a container no agent reports, is stored
-    with no directory and waits for its container to name the directory, as it
-    did before.
+    directory named after the container, and keeps it for that binding alone.
+    When a policy set moves a reported container to another directory, the
+    agent sends its inventory again, so that setup examples name the directory that
+    exists. A container whose name is the directory, governed by another binding,
+    gets no consumer directory and reports consumer-directory. A removed container's
+    token is revoked and the directory and sockets stay, as for a name binding. The
+    operator protocol, and so wyrwood bind, carries an optional directory name under
+    the same rules. Its bind of a key that is not name, for a container no agent
+    reports, does not need one: without it, the binding is stored with no directory
+    and waits for its container to name the directory, so that a client that does
+    not send the field binds with one meaning on every controller.
   controller-and-http-api: >-
     Controller CreateBinding and ChangeBinding accept a typed request with
     policies and settings. ChangeBinding replaces the complete membership and
@@ -495,7 +498,8 @@ proposed-design:
     A binding's directory name has tests for each named refusal with every other
     field valid and nothing stored, for the directory required only for an
     unreported key, for distinct directories per agent, and for the operator
-    protocol keeping its waiting bind. A state fixture written by the store at
+    protocol: its bind with a directory name, a repeat with and without it, and its
+    waiting bind without one. A state fixture written by the store at
     schema 4 opens at schema 5 with every row and assignment unchanged. A real
     agent with Docker Engine and OpenBao binds a Compose key with a directory
     name before its container exists; docker create of a container with the key

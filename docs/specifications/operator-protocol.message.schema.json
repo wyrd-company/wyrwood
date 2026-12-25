@@ -268,6 +268,31 @@
             },
             "settings": {
               "$ref": "#/$defs/request-settings"
+            },
+            "directory": {
+              "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/directory-name"
+            }
+          },
+          "if": {
+            "required": [
+              "key"
+            ],
+            "properties": {
+              "key": {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "name"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "directory": false
             }
           }
         }
@@ -805,6 +830,9 @@
         },
         "key": {
           "$ref": "#/$defs/key"
+        },
+        "directory": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/directory-name"
         },
         "policies": {
           "$ref": "#/$defs/policy-selection"

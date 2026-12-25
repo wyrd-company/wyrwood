@@ -28,8 +28,9 @@ var (
 	ErrOutsideGrant = errors.New("outside this key's grant")
 	// ErrNotFound means the policy or binding does not exist.
 	ErrNotFound = errors.New("not found")
-	// ErrBindingDiffers means the container key is bound to another selection.
-	ErrBindingDiffers = errors.New("the container key is bound to another selection")
+	// ErrBindingDiffers means the container key is bound to another selection or
+	// directory.
+	ErrBindingDiffers = errors.New("the container key is bound to another selection or directory")
 	// ErrRevisionDiffers means the binding changed after the revision the request
 	// names. Read the binding again before you decide on the change.
 	ErrRevisionDiffers = errors.New("the binding changed after the revision the request names")

@@ -43,6 +43,11 @@ supports `--output json` for machine-readable output.
    Repeating `bind` with the same selection returns the existing binding. A
    `bind` with a different selection exits with status `10` and changes nothing.
 
+   To prepare a dev container or a Compose service before it exists, add
+   `--directory <directory-name>` and mount
+   `<consumers root>/<directory-name>` in the container. See
+   [Bind a container before it exists](operations.md#bind-a-container-before-it-exists).
+
 3. Check readiness before starting a workload:
 
    ```bash
@@ -50,7 +55,8 @@ supports `--output json` for machine-readable output.
    ```
 
    Wait until `status.readiness` is `"ready"` (or `"waiting"` with a prepared
-   directory for a `name` binding before the container starts).
+   directory for a binding that names its directory, before the container
+   starts).
 
 4. Remove a binding safely:
 
@@ -62,7 +68,7 @@ supports `--output json` for machine-readable output.
    `unbind` succeeds even when the binding is already absent.
 
 Key exit statuses for scripts: `5` (not approved), `8` (outside grant), `9`
-(not found), and `10` (bound to a different selection). See
+(not found), and `10` (bound to a different selection or directory name). See
 [Command-line reference](cli-reference.md#exit-statuses) for the full table.
 
 ## Select one key from an SSH agent
@@ -184,7 +190,7 @@ library and the
    | `not-approved` | The key was revoked. The session ends. | Present a new key. |
    | `outside-grant` | The key's grant does not cover the request. | Ask an operator to change the grant. |
    | `not-found` | The policy, binding, or approved agent does not exist. | Create or approve it. |
-   | `binding-differs` | The container key is bound to another selection. | Change the binding, or unbind it first. |
+   | `binding-differs` | The container key is bound to another selection or directory name. | Change the binding, or unbind it first. |
    | `revision-differs` | The binding changed after you read it. | Read it again and decide again. |
    | `invalid` | The request or its content is refused. `part` can name the part. | Correct the request. |
    | `pending` | The change is saved, and OpenBao has not applied it. | See below. |
