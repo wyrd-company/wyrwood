@@ -370,7 +370,7 @@ func publicBinding(b store.Binding, status BindingStatus) (operator.Binding, err
 		return operator.Binding{}, operationError(events.ErrorInternal, "the binding status could not be read")
 	}
 	return operator.Binding{
-		ID: b.ID, Agent: b.Agent, Key: operator.Key{Kind: operator.KeyKind(b.Key.Kind), Value: b.Key.Value},
+		ID: b.ID, Agent: b.Agent, Key: operator.Key{Kind: operator.KeyKind(b.Key.Kind), Value: b.Key.Value}, Directory: b.Directory,
 		Policies: b.Policies, Settings: publicSettings(b.Settings), Revision: b.Revision, Applied: b.Applied, Status: public,
 	}, nil
 }
@@ -460,6 +460,9 @@ func (controller *Controller) operatorBind(ctx context.Context, key store.Operat
 	}
 	selection := BindingRequest{Policies: request.Policies, Settings: policySettings(request.Settings)}
 	wanted := protocolKey(request.Key)
+	// The directory name is optional here: a bind of a key that is not name
+	// without one waits for the container, as it always did.
+	target := BindingTarget{Agent: request.Agent, Key: wanted, Directory: request.Directory, waits: true}
 	started := controller.now()
 	controller.mutationMu.Lock()
 	existing, found, err := controller.findBinding(ctx, request.Agent, wanted)
@@ -468,7 +471,7 @@ func (controller *Controller) operatorBind(ctx context.Context, key store.Operat
 		return operator.Binding{}, err
 	}
 	if found {
-		applied, err := controller.repeatBind(ctx, key, existing, selection)
+		applied, err := controller.repeatBind(ctx, key, existing, target, selection)
 		controller.mutationMu.Unlock()
 		if errors.Is(err, outsideGrant) {
 			controller.recordDenied(events.OperationBindingCreated, request.Agent, subject)
@@ -481,9 +484,7 @@ func (controller *Controller) operatorBind(ctx context.Context, key store.Operat
 		}
 		return controller.readOperatorBinding(ctx, applied)
 	}
-	// The operator protocol carries no directory name, so its bind of a key
-	// that is not name waits for the container, as it always did.
-	created, err := controller.createBinding(ctx, BindingTarget{Agent: request.Agent, Key: wanted, waits: true}, selection, subject)
+	created, err := controller.createBinding(ctx, target, selection, subject)
 	controller.mutationMu.Unlock()
 	controller.finishCreateBinding(ctx, request.Agent, wanted, created, err, subject, started)
 	if err != nil && created.ID != "" {
@@ -495,9 +496,18 @@ func (controller *Controller) operatorBind(ctx context.Context, key store.Operat
 	return controller.readOperatorBinding(ctx, created)
 }
 
-func (controller *Controller) repeatBind(ctx context.Context, key store.OperatorKey, existing store.Binding, selection BindingRequest) (store.Binding, error) {
+// repeatBind returns the binding that exists for target when it holds what the
+// request selects. A request without a directory name accepts any directory, so
+// that a client that does not know the field repeats its bind as before.
+func (controller *Controller) repeatBind(ctx context.Context, key store.OperatorKey, existing store.Binding, target BindingTarget, selection BindingRequest) (store.Binding, error) {
 	if !key.Grant.Covers(existing.Agent, existing.Policies) {
 		return existing, outsideGrant
+	}
+	if err := validateDirectoryName(target); err != nil {
+		return existing, err
+	}
+	if target.Directory != "" && target.Directory != existing.Directory {
+		return existing, &operator.Error{Code: operator.CodeBindingDiffer, Part: string(policy.PartKey), Message: "this container key is bound without this directory name; unbind it first"}
 	}
 	effective, err := controller.compose(ctx, selection.Policies, selection.Settings, nil)
 	if err != nil {

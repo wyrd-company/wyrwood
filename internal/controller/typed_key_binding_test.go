@@ -59,9 +59,9 @@ func within(t *testing.T, what string, condition func() bool) {
 	}
 }
 
-// The operator protocol has no directory input. Its bind of a key that is not
-// name, for a container no agent reports, keeps the behavior it had: the
-// binding is stored with no directory, and it waits for the container with
+// An operator bind without a directory name, of a key that is not name and that
+// no agent reports, keeps the behavior it had before the protocol carried one:
+// the binding is stored with no directory, and it waits for the container with
 // nothing prepared.
 func TestOperatorBindOfAnUnreportedComposeKeyWaitsForItsContainer(t *testing.T) {
 	ctx := context.Background()
@@ -80,6 +80,98 @@ func TestOperatorBindOfAnUnreportedComposeKeyWaitsForItsContainer(t *testing.T) 
 	}
 	if set, ok := connection.receive(t).(protocol.PolicySet); !ok || len(set.Bindings) != 0 {
 		t.Fatalf("policy set after the bind = %#v", set)
+	}
+}
+
+// An operator bind with a directory name reaches the agent before the container
+// exists, as a typed bind in the web interface does.
+func TestOperatorBindWithADirectoryPreparesItBeforeItsContainer(t *testing.T) {
+	ctx := context.Background()
+	harness := startHarness(t)
+	connection := harness.connectAgent(t, "sample-host")
+	harness.savePolicy(t, "sample")
+	client, _ := harness.approvedOperator(t, "sample-operator", fullGrant)
+	bound, err := client.Bind(ctx, operator.BindRequest{Agent: "sample-host", Key: operator.Key{Kind: operator.KeyCompose, Value: "shop/web"},
+		Policies: []string{"sample"}, Directory: "shop-web"})
+	if err != nil || bound.Directory != "shop-web" || !slices.Equal(bound.Status.Reasons, []string{"agent-report"}) {
+		t.Fatalf("Bind() = %+v, %v", bound, err)
+	}
+	set, ok := connection.receive(t).(protocol.PolicySet)
+	if !ok || len(set.Bindings) != 1 || set.Bindings[0].Binding != bound.ID || set.Bindings[0].Directory != "shop-web" {
+		t.Fatalf("policy set after the bind = %#v", set)
+	}
+	if read, err := client.GetBinding(ctx, bound.ID); err != nil || read.Directory != "shop-web" {
+		t.Fatalf("GetBinding() = %+v, %v", read, err)
+	}
+	changed, err := client.ChangeBinding(ctx, operator.BindingChange{ID: bound.ID, Revision: bound.Revision, Policies: bound.Policies, Settings: operator.Settings{TokenTTL: "10m"}})
+	if err != nil || changed.Directory != "shop-web" {
+		t.Fatalf("ChangeBinding() = %+v, %v", changed, err)
+	}
+}
+
+// A repeat is the same bind only when it names the directory the binding has,
+// or names none, as a client that does not know the field does.
+func TestARepeatedOperatorBindComparesItsDirectory(t *testing.T) {
+	ctx := context.Background()
+	harness := startHarness(t)
+	harness.approveAgent(t, "sample-host")
+	harness.savePolicy(t, "sample")
+	client, _ := harness.approvedOperator(t, "sample-operator", fullGrant)
+	bind := func(key operator.Key, directory string) (operator.Binding, error) {
+		return client.Bind(ctx, operator.BindRequest{Agent: "sample-host", Key: key, Policies: []string{"sample"}, Directory: directory})
+	}
+	prepared := operator.Key{Kind: operator.KeyCompose, Value: "shop/web"}
+	waiting := operator.Key{Kind: operator.KeyCompose, Value: "shop/worker"}
+	named := operator.Key{Kind: operator.KeyName, Value: "app"}
+	for key, directory := range map[operator.Key]string{prepared: "shop-web", waiting: "", named: ""} {
+		if _, err := bind(key, directory); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, attempt := range []struct {
+		name      string
+		key       operator.Key
+		directory string
+		want      error
+		stored    string
+	}{
+		{"the same directory", prepared, "shop-web", nil, "shop-web"},
+		{"no directory", prepared, "", nil, "shop-web"},
+		{"another directory", prepared, "other", operator.ErrBindingDiffers, "shop-web"},
+		{"an invalid directory", prepared, "a/b", operator.ErrInvalid, "shop-web"},
+		{"a directory for a binding that has none", waiting, "shop-worker", operator.ErrBindingDiffers, ""},
+		{"a directory for a name key", named, "app", operator.ErrInvalid, ""},
+	} {
+		t.Run(attempt.name, func(t *testing.T) {
+			bound, err := bind(attempt.key, attempt.directory)
+			if !errors.Is(err, attempt.want) || err == nil && bound.Directory != attempt.stored {
+				t.Fatalf("Bind() = %+v, %v; want %v", bound, err, attempt.want)
+			}
+			var reported *operator.Error
+			if err != nil && (!errors.As(err, &reported) || reported.Part != "key") {
+				t.Fatalf("Bind() names the part %+v", reported)
+			}
+			stored, found, err := harness.controller.findBinding(ctx, "sample-host", protocolKey(attempt.key))
+			if err != nil || !found || stored.Directory != attempt.stored || stored.Revision != 1 {
+				t.Fatalf("stored binding = %+v, %v", stored, err)
+			}
+		})
+	}
+	// A new binding gets the refusals of a typed bind in the web interface.
+	for name, request := range map[string]operator.BindRequest{
+		"in use":     {Key: operator.Key{Kind: operator.KeyCompose, Value: "shop/new"}, Directory: "shop-web"},
+		"a name key": {Key: operator.Key{Kind: operator.KeyName, Value: "new"}, Directory: "new"},
+		"characters": {Key: operator.Key{Kind: operator.KeyDevcontainer, Value: "/src/app"}, Directory: ".hidden"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var reported *operator.Error
+			if _, err := bind(request.Key, request.Directory); !errors.Is(err, operator.ErrInvalid) || !errors.As(err, &reported) || reported.Part != "key" {
+				t.Fatalf("Bind() = %v", err)
+			}
+			if _, found, err := harness.controller.findBinding(ctx, "sample-host", protocolKey(request.Key)); err != nil || found {
+				t.Fatalf("the refused bind left a binding: %v, %v", found, err)
+			}
+		})
 	}
 }
 

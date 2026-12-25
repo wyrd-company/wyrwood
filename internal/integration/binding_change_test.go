@@ -86,24 +86,7 @@ func TestOperatorClientChangesARunningContainersBinding(t *testing.T) {
 		return agent.Query(ctx, paths, agent.ControlRequest{Operation: "status"}, &current) == nil && current.Session == "connected"
 	})
 
-	// An operator key that an operator approved for this agent and both policies.
-	signer, _, err := operator.LoadOrCreateKey(filepath.Join(base, "operator", "key"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	settings := operator.Config{URL: controller.URL, Signer: signer, HostKey: controller.Fingerprint, Label: "gate-script", Timeout: 10 * time.Second}
-	if result, err := operator.Login(ctx, settings, nil); err != nil || result.Approved {
-		t.Fatalf("operator login = %+v, %v", result, err)
-	}
-	grant := operator.Grant{Agents: []string{"gate-host"}, Policies: []string{"teal", "amber"}, Actions: []operator.Action{operator.ActionRead, operator.ActionBind}}
-	if err := controller.ApproveOperatorKey(ctx, ssh.FingerprintSHA256(signer.PublicKey()), "gate-script", grant, "gate-operator"); err != nil {
-		t.Fatal(err)
-	}
-	client, err := operator.Dial(ctx, settings)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = client.Close() })
+	client := operatorClient(t, controller, filepath.Join(base, "operator", "key"), "teal", "amber")
 
 	group := uint32(4242)
 	if os.Geteuid() != 0 {
@@ -225,4 +208,29 @@ func TestOperatorClientChangesARunningContainersBinding(t *testing.T) {
 	if want := [][2]string{{"", "amber"}, {"teal", "teal"}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("binding-changed policy and new policy = %v; want %v", got, want)
 	}
+}
+
+// operatorClient returns a client whose key an operator approved to read and
+// bind on the gate's agent with policies.
+func operatorClient(t *testing.T, controller *controllertest.Controller, keyFile string, policies ...string) *operator.Client {
+	t.Helper()
+	ctx := context.Background()
+	signer, _, err := operator.LoadOrCreateKey(keyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := operator.Config{URL: controller.URL, Signer: signer, HostKey: controller.Fingerprint, Label: "gate-script", Timeout: 10 * time.Second}
+	if result, err := operator.Login(ctx, settings, nil); err != nil || result.Approved {
+		t.Fatalf("operator login = %+v, %v", result, err)
+	}
+	grant := operator.Grant{Agents: []string{"gate-host"}, Policies: policies, Actions: []operator.Action{operator.ActionRead, operator.ActionBind}}
+	if err := controller.ApproveOperatorKey(ctx, ssh.FingerprintSHA256(signer.PublicKey()), "gate-script", grant, "gate-operator"); err != nil {
+		t.Fatal(err)
+	}
+	client, err := operator.Dial(ctx, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+	return client
 }

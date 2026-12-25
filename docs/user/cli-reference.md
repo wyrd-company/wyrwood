@@ -47,8 +47,8 @@ Operator (policies and bindings over SSH):
   policy get <name>                     Print one policy
   policy list                           List policies inside the grant
   bind --agent NAME --key KIND:VALUE --policy NAME [--policy NAME]...
-       [--access-group GID] [--value NAME=VALUE]... [--token-ttl T]
-       [--token-max-ttl T] [--enforcement report|recreate]
+       [--directory NAME] [--access-group GID] [--value NAME=VALUE]...
+       [--token-ttl T] [--token-max-ttl T] [--enforcement report|recreate]
                                         Bind a container key; safe to repeat
   binding list [--agent NAME]           List bindings with their readiness
   binding get <id>                      Print one binding with its readiness
@@ -126,4 +126,4 @@ engine, SSH, or OpenBao error text.
 | `7` | `exitHostKeyChange` | Controller host-key fingerprint mismatched or was not accepted. |
 | `8` | `exitOutsideGrant` | Operator key request is outside its grant. |
 | `9` | `exitNotFound` | Requested policy or binding does not exist. |
-| `10` | `exitDiffers` | Container key is already bound to a different selection. |
+| `10` | `exitDiffers` | Container key is already bound to a different selection or directory name. |

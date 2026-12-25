@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -26,6 +27,7 @@ import (
 	"github.com/wyrd-company/wyrwood/internal/openbao/baotest"
 	"github.com/wyrd-company/wyrwood/internal/policy"
 	"github.com/wyrd-company/wyrwood/internal/protocol"
+	"github.com/wyrd-company/wyrwood/operator"
 )
 
 // TestDirectoryBindingBeforeContainer binds a Compose key with a directory name
@@ -84,7 +86,10 @@ func TestDirectoryBindingBeforeContainer(t *testing.T) {
 	if _, err := controller.CreateBindingFor(ctx, wyrwoodcontroller.BindingTarget{Agent: "gate-host", Key: key}, selection, "gate-operator"); err == nil {
 		t.Fatal("a binding with no directory name was accepted for an unreported key")
 	}
-	bound, err := controller.CreateBindingFor(ctx, wyrwoodcontroller.BindingTarget{Agent: "gate-host", Key: key, Directory: directoryName}, selection, "gate-operator")
+	// The public operator client binds it, as a script that sets up the service does.
+	client := operatorClient(t, controller, filepath.Join(base, "operator", "key"), "teal")
+	bound, err := client.Bind(ctx, operator.BindRequest{Agent: "gate-host", Key: operator.Key{Kind: operator.KeyCompose, Value: key.Value},
+		Policies: selection.Policies, Settings: operator.Settings{AccessGroup: &group}, Directory: directoryName})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,6 +128,12 @@ func TestDirectoryBindingBeforeContainer(t *testing.T) {
 		return err == nil && got.Readiness == wyrwoodcontroller.ReadinessReady && len(got.Consumers) == 1 &&
 			got.Consumers[0].ContainerID == identifier && got.Consumers[0].Directory == directory && got.Outcome == protocol.OutcomeConforming
 	})
+	// The setup examples of the web interface take their mount source from here.
+	if containers, _, err := controller.Store().Inventory(ctx, "gate-host"); err != nil || !slices.ContainsFunc(containers, func(container protocol.Container) bool {
+		return container.ID == identifier && container.ConsumerDirectory == directory
+	}) {
+		t.Fatalf("reported containers = %+v, %v", containers, err)
+	}
 	if _, err := os.Stat(filepath.Join(root, name)); !os.IsNotExist(err) {
 		t.Fatalf("a directory named after the container: %v", err)
 	}

@@ -46,8 +46,8 @@ Operator (policies and bindings over SSH):
   policy get <name>                     Print one policy
   policy list                           List policies inside the grant
   bind --agent NAME --key KIND:VALUE --policy NAME [--policy NAME]...
-       [--access-group GID] [--value NAME=VALUE]... [--token-ttl T]
-       [--token-max-ttl T] [--enforcement report|recreate]
+       [--directory NAME] [--access-group GID] [--value NAME=VALUE]...
+       [--token-ttl T] [--token-max-ttl T] [--enforcement report|recreate]
                                         Bind a container key; safe to repeat
   binding list [--agent NAME]           List bindings with their readiness
   binding get <id>                      Print one binding with its readiness
@@ -130,6 +130,7 @@ const (
 	optionEnforcement
 	optionTransitKey
 	optionCARole
+	optionDirectory
 )
 
 // stringOptions are the options that hold text, by flag, for the operator
@@ -143,6 +144,7 @@ var stringOptions = map[string]struct {
 	"--policy": {optionPolicy, true}, "--access-group": {optionAccessGroup, false}, "--value": {optionValue, true},
 	"--token-ttl": {optionTokenTTL, false}, "--token-max-ttl": {optionTokenMaxTTL, false}, "--enforcement": {optionEnforcement, false},
 	"--transit-key": {optionTransitKey, true}, "--ca-role": {optionCARole, true},
+	"--directory": {optionDirectory, false},
 }
 
 type options struct {
