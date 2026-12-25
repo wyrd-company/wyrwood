@@ -1,0 +1,165 @@
+$schema: https://refinery.systems/ontology/specification
+relationships:
+  references:
+    - agent-controller-protocol
+    - policy
+    - operational-events
+format: json-schema
+description: >-
+  An operator key manages policies and bindings over the `wyrwood-operator` SSH
+  subsystem of the controller's SSH listener. Client and controller exchange
+  newline-delimited JSON messages. Message shapes are defined by
+  `operator-protocol.message.schema.json`, which holds one definition for each
+  operation's request line, `<operation>-request`, one for each operation's
+  response line, `<operation>-response`, and `error-response`. A response does not
+  name its operation, so a client reads it as the answer to the request it sent.
+
+  Authentication is SSH public key only. The username is `operator:<label>`. A
+  label holds 1 to 64 letters, digits, dots, underscores, and hyphens, and starts
+  with a letter or digit. The controller records an unknown key as pending under
+  the label it presents, up to 256 pending keys. The label an operator approved is
+  the key's label from then on, and an approved key can connect with any label. An
+  unknown, pending, rejected, or revoked key, and a key on the agent list, all
+  receive the same authentication failure. The controller presents one host key,
+  and a client pins its SHA256 fingerprint and refuses to connect on mismatch. A
+  connection with no traffic for 10 minutes is closed.
+
+  A request has `version`, `operation`, and, for an operation that takes one,
+  `body`. A response has `version` and either `body` or `error`. `version` is 1,
+  the only version. A request line with its newline is less than 1 MiB: the
+  controller answers a longer one by ending the session. A response line with its
+  newline is at most 16 MiB: a result that does not fit is the error `failed`,
+  whose message asks for one agent. The controller answers requests in the order
+  they arrive, one at a time, each with one line. It gives the OpenBao and
+  database work of a request 15 seconds. An answer can take longer: a request that
+  changes something waits for a change in progress, and undoing a `policy-put`
+  that OpenBao or the database did not take has 15 seconds of its own.
+
+  The controller refuses a line that is not one JSON object, an unknown version,
+  an unknown operation, and an unknown field with `invalid`, and the session goes
+  on. A client sends only the lines that the schema defines. The controller reads
+  some others and does not report them: it ignores the body of an operation that
+  takes none, and it reads a `null` body as an empty object and a field that is
+  absent as empty. So a `policy-put` without `hcl` stores an empty source. The
+  schema states the fields that a controller of the same release sends. A client
+  ignores a response field that it does not know, and reads an error code that it
+  does not know as `failed`.
+
+  Every request reads the key and its grant again, so a revocation or a grant edit
+  holds from the next request of an open session. A grant names agents and
+  policies, each a list of exact names or the single entry `*` for all names, and
+  an empty list permits nothing. It names one or more of the actions `read`,
+  `bind`, and `policy-write`. A grant covers a binding when it allows the
+  binding's agent and every policy that the binding holds. A request that lacks
+  its action or reaches outside the grant fails with `outside-grant`.
+
+  `whoami` takes no body and needs no action. It returns the key's approved label,
+  its fingerprint, and its grant.
+
+  `policy-list` takes no body and needs `read`. It returns the policies whose
+  names the grant allows.
+
+  `policy-get` takes a `name`, needs `read`, and returns the policy. A name the
+  grant does not allow is `outside-grant` whether or not the policy exists, and an
+  allowed name with no policy is `not-found`. `value-names` lists the binding
+  values that a binding of the policy must set.
+
+  `policy-put` takes a `name`, its `hcl`, and optionally `ssh`, needs
+  `policy-write`, and returns the policy. The grant must allow the name and cover
+  every binding that holds the policy. A new policy starts at revision 1 with the
+  default container contract. A policy that exists keeps its contract. It keeps
+  its SSH identities when `ssh` is absent; `ssh` replaces both lists, and one with
+  no identities removes them. A change raises the revision of the policy and of
+  each binding that holds it. `invalid` also reports a policy that OpenBao
+  rejects, cannot confirm an SSH identity of, or cannot store, and one that a
+  binding that holds it cannot take: the binding has no value for a placeholder
+  that the policy uses, the policy conflicts with another that the binding holds,
+  or the result exceeds the limits of the agent protocol. The stored policy is
+  then unchanged.
+
+  `binding-list` takes an optional `agent`, needs `read`, and returns the bindings
+  that the grant covers, on that agent or on every agent. Bindings outside the
+  grant are left out. An `agent` that the grant does not allow is `outside-grant`.
+
+  `binding-get` takes an `id`, needs `read`, and returns the binding, `not-found`
+  when it does not exist, and `outside-grant` when the grant does not cover it.
+
+  `bind` takes an `agent`, a container `key`, `policies`, and optional `settings`,
+  needs `bind`, and returns the binding of that key, which it creates when there
+  is none. The grant must allow the agent and every policy in the request, and
+  cover the binding when the key is already bound. An agent that is not approved
+  is `not-found`. A policy that does not exist, a key value that is not 1 to 512
+  bytes, policies that conflict or need a value the settings do not give, settings
+  that are out of range or that the agent cannot apply, and a selection that
+  exceeds the limits of the agent protocol are `invalid`. An empty or absent
+  settings field takes the controller's default. A key that is not `name`, for a
+  container that no agent reports, is bound and waits for its container.
+
+  `binding-change` takes a binding's `id`, the `revision` it was read at,
+  `policies`, and optional `settings`, needs `bind`, and returns the binding. The
+  grant must cover the binding and allow every policy in the request. Policies and
+  settings replace the binding's whole selection. The binding keeps its ID, its
+  key, and its consumer directory, and gets a new revision. A binding that does
+  not exist is `not-found`. A revision below 1, and policies and settings that a
+  `bind` refuses, are `invalid`. A revision that is not the binding's is
+  `revision-differs`, also when the request selects what the binding holds.
+
+  `unbind` takes either an `id` or an `agent` and a `key`, needs `bind`, and
+  returns `removed`. Any other combination is `invalid`. The grant must cover the
+  binding and, for a request by key, allow the agent. `token-live` says that the
+  container's token can stay valid until it expires, and `warning` describes a
+  part of the removal that did not finish.
+
+  A binding in a response carries its selection, its `revision`, `applied`, which
+  says whether OpenBao holds the current selection, and `status`. The status
+  states its `readiness`: `ready` when each matched container has its directory,
+  sockets, and token and conforms, `waiting` when a step is still to come,
+  `failed` when the setup needs a change, and `unknown` when the agent is not
+  connected. `reasons` names what keeps the binding from being ready. The fields
+  `consumers`, `token`, `outcome`, `failed-items`, `reason`, and `last-error` have
+  the meaning they have in the agent's `binding-status` message.
+
+  An error has a `code`, a `message` for a person, and a `part` when the failure
+  is about one part of the request: `name`, `openbao`, `ssh`, `contract`, `key`,
+  `selection`, or `settings`. A client acts on the code and never on the message.
+  The codes are `not-approved`, the key is no longer approved, and the controller
+  ends the session after this answer; `outside-grant`, the grant does not cover
+  the request; `not-found`, the policy, binding, or approved agent does not exist;
+  `binding-differs`, the container key is bound to another selection;
+  `revision-differs`, the binding changed after the revision the request names;
+  `invalid`, the request or its content is refused; `pending`, the change is saved
+  and OpenBao has not applied it; and `failed`, the controller could not do the
+  request. A request that fails with any code but `pending` and `failed` leaves
+  the stored policies and bindings as they were.
+
+  Repeating a request is safe. The same `policy-put` returns the policy at the
+  revision it has. The same `bind` returns the binding, and applies a saved
+  selection that OpenBao has not applied. A `bind` of a bound key with another
+  selection is `binding-differs`. A `binding-change` that succeeded and is sent
+  again is `revision-differs`; sent with the binding's current revision, it
+  changes nothing and applies a saved selection that OpenBao has not applied. An
+  `unbind` of a binding that does not exist succeeds with `removed` false.
+
+  After `pending`, a `bind` is finished by the same request. A `binding-change` is
+  finished by the same change with the revision that `binding-get` then returns,
+  since the saved change raised it. A `policy-put` saved the policy, and the same
+  request then succeeds without applying the bindings that hold the policy. Each
+  has `applied` false until a `bind` of its selection, a `binding-change` to it at
+  the binding's revision, or the controller applies it: when the controller issues
+  the binding's next credential, when it finishes a policy rename, or when it
+  starts.
+
+  No message holds a token, a secret identifier, an AppRole name, or an accessor.
+  Policy source and binding values are not secret. Each change is recorded with
+  the subject `key:<label>`, as the operational events specification defines.
+validation-criteria: >-
+  A test compares each request and response type of the `operator` package, the
+  lines that carry them, and its vocabularies with the schema, and fails when
+  either has a field, a required field, a type, or a value that the other lacks. A
+  test records the lines that the `operator` package and a running controller
+  exchange over SSH and validates each against the schema, with a success of every
+  operation and every error code among them. A test sends requests that a client
+  can write by hand to the controller, valid and invalid ones of each kind that
+  the controller reports, and the schema and the controller agree on each.
+  Controller tests cover the grant, the repeat rules, the line limits, and a
+  revocation during an open session.

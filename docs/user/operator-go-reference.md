@@ -12,8 +12,10 @@ relationships:
 Import path: `github.com/wyrd-company/wyrwood/operator`
 
 This reference is generated from the exported Go declarations and doc comments
-in `operator/`. A standalone operator SSH wire-protocol JSON Schema is tracked
-separately in [wyrd-company/wyrwood#169](https://github.com/wyrd-company/wyrwood/issues/169).
+in `operator/`. The [operator message schema](schemas/operator-message.schema.json)
+defines the lines that the package exchanges with the controller. To write a
+client without the package, see
+[Write a client in another language](developer-guides.md#write-a-client-in-another-language).
 
 ## Overview
 

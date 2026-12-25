@@ -3,6 +3,7 @@
 //   verifies:
 //     - operational-events
 //     - agent-controller-protocol
+//     - operator-protocol
 //     - policy
 //     - configuration
 // ---
@@ -28,12 +29,13 @@ type Asset string
 const (
 	OperationalEvent        Asset = "operational-events.schema.json"
 	AgentControllerMessage  Asset = "agent-controller-protocol.message.schema.json"
+	OperatorMessage         Asset = "operator-protocol.message.schema.json"
 	Policy                  Asset = "policy.schema.json"
 	AgentConfiguration      Asset = "configuration.agent.schema.json"
 	ControllerConfiguration Asset = "configuration.controller.schema.json"
 )
 
-var allAssets = []Asset{OperationalEvent, AgentControllerMessage, Policy, AgentConfiguration, ControllerConfiguration}
+var allAssets = []Asset{OperationalEvent, AgentControllerMessage, OperatorMessage, Policy, AgentConfiguration, ControllerConfiguration}
 
 // Root returns the repository root.
 func Root() string {
@@ -64,6 +66,13 @@ func Load(t testing.TB, asset Asset) map[string]any {
 // cross-asset references resolve by identifier.
 func Compile(t testing.TB, asset Asset) *jsonschema.Schema {
 	t.Helper()
+	return CompileDefinition(t, asset, "")
+}
+
+// CompileDefinition compiles one entry of an asset's $defs, or the whole asset
+// when definition is empty.
+func CompileDefinition(t testing.TB, asset Asset, definition string) *jsonschema.Schema {
+	t.Helper()
 	compiler := jsonschema.NewCompiler()
 	compiler.AssertFormat()
 	var target string
@@ -87,9 +96,12 @@ func Compile(t testing.TB, asset Asset) *jsonschema.Schema {
 			target = identifier
 		}
 	}
+	if definition != "" {
+		target += "#/$defs/" + definition
+	}
 	schema, err := compiler.Compile(target)
 	if err != nil {
-		t.Fatalf("compile schema %s: %v", asset, err)
+		t.Fatalf("compile schema %s: %v", target, err)
 	}
 	return schema
 }
