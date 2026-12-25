@@ -367,17 +367,16 @@ proposed-design:
     until a container matches. The agent prepares the directory and both
     sockets, uses it for every container the binding governs, in place of a
     directory named after the container, and keeps it for that binding alone.
-    When a change of bindings moves a reported container to another directory,
-    the agent sends its inventory again, so that setup examples name the
-    directory that exists. A container whose name is the directory, governed by another binding, gets no
-    consumer directory and reports consumer-directory. A removed container's
-    token is revoked and the directory and sockets stay, as for a name binding.
-    The operator protocol, and so wyrwood bind, carries an optional directory
-    name under the same rules. Its bind of a key that is not name, for a
-    container no agent reports, does not need one: without it, the binding is
-    stored with no directory and waits for its container to name the directory,
-    so that a client that does not send the field binds with one meaning on every
-    controller.
+    When a change of bindings moves a reported container to another directory, the
+    agent sends its inventory again, so that setup examples name the directory that
+    exists. A container whose name is the directory, governed by another binding,
+    gets no consumer directory and reports consumer-directory. A removed container's
+    token is revoked and the directory and sockets stay, as for a name binding. The
+    operator protocol, and so wyrwood bind, carries an optional directory name under
+    the same rules. Its bind of a key that is not name, for a container no agent
+    reports, does not need one: without it, the binding is stored with no directory
+    and waits for its container to name the directory, so that a client that does
+    not send the field binds with one meaning on every controller.
   controller-and-http-api: >-
     Controller CreateBinding and ChangeBinding accept a typed request with
     policies and settings. ChangeBinding replaces the complete membership and

@@ -82,12 +82,12 @@ description: >-
   Without it, such a key, for a container no agent reports, is stored and waits for
   its container to name its consumer directory. A repeat with a directory name that
   the binding does not have fails as another selection does. The human output of a
-  binding has a `Directory` line when the binding was given one.
-  `wyrwood binding list [--agent NAME]` and `wyrwood binding get <id>` read bindings inside the grant with their readiness.
-  `wyrwood unbind <id>` or `wyrwood unbind --agent NAME --key KIND:VALUE` removes a
-  binding, and succeeds when it is not there. These commands are a thin layer over
-  the operator Go package. A failure the controller reports adds its fixed text as
-  `message` in JSON.
+  binding has a `Directory` line when the binding was given one. `wyrwood binding
+  list [--agent NAME]` and `wyrwood binding get <id>` read bindings inside the grant
+  with their readiness. `wyrwood unbind <id>` or `wyrwood unbind --agent NAME --key
+  KIND:VALUE` removes a binding, and succeeds when it is not there. These commands
+  are a thin layer over the operator Go package. A failure the controller reports
+  adds its fixed text as `message` in JSON.
 
   `wyrwood version` prints the executable version. Human-readable output is
   the default. `--output json` emits exactly one versioned, closed JSON object
