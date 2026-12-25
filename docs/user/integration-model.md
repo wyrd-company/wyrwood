@@ -5,6 +5,7 @@ product: wyrwood
 relationships:
   references:
     - operator-interface
+    - operator-protocol
     - agent-controller-protocol
     - operational-events
 ---
@@ -31,11 +32,13 @@ public keys with host-key fingerprint pinning, but they are completely isolated:
   and grant model; neither key kind can act as the other. See
   [Go operator package reference](operator-go-reference.md).
 
-A standalone JSON Schema specification for the `wyrwood-operator` wire messages
-is tracked in
-[wyrd-company/wyrwood#169](https://github.com/wyrd-company/wyrwood/issues/169).
-Until that specification lands, the Go `operator` package is the authoritative
-public client contract.
+Go programs use the `operator` package. A program in another language opens the
+`wyrwood-operator` subsystem itself, sends one JSON object per line, and reads
+one line for each. The
+[operator message schema](schemas/operator-message.schema.json)
+(`$id: https://wyrd.foo/wyrwood/schemas/operator-message.json`) defines every
+request, response, and error code. See
+[Validate protocol and event payloads against schemas](developer-guides.md#validate-protocol-and-event-payloads-against-schemas).
 
 ## Grant boundaries and least privilege
 

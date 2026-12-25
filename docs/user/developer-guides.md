@@ -157,6 +157,14 @@ Wyrwood messages or operational events:
   [agent-controller-message.schema.json](schemas/agent-controller-message.schema.json)
   by their `$id` before validating agent-controller messages, because
   `#/$defs/effective/properties/ssh` references the policy schema.
+- For lines of the `wyrwood-operator` subsystem, register
+  [operator-message.schema.json](schemas/operator-message.schema.json) with both
+  schemas above, which it imports. A response does not name its operation, so
+  validate each line against the definition of the operation you sent:
+  `#/$defs/bind-request` for the request and `#/$defs/bind-response` for its
+  answer, or `#/$defs/error-response` when the answer has an `error`. The schema
+  describes the controller of the same release. In a client, ignore a response
+  field that you do not know, and treat an unknown error code as `failed`.
 - Validate operational events against
   [operational-event.schema.json](schemas/operational-event.schema.json) (sample
   record: [operational-event.json](examples/operational-event.json)).

@@ -45,6 +45,7 @@ assets:
   - schemas/controller-configuration.schema.json
   - schemas/policy.schema.json
   - schemas/agent-controller-message.schema.json
+  - schemas/operator-message.schema.json
   - schemas/operational-event.schema.json
   - examples/agent.yml
   - examples/controller.yml

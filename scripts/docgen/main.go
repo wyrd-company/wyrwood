@@ -7,6 +7,7 @@
 //     - agent-controller-protocol
 //     - operational-events
 //     - operator-interface
+//     - operator-protocol
 // ---
 
 // Command docgen generates published schema copies and reference pages under
@@ -68,6 +69,10 @@ var schemaMappings = []schemaMapping{
 	{
 		specPath: "docs/specifications/agent-controller-protocol.message.schema.json",
 		pubPath:  "docs/user/schemas/agent-controller-message.schema.json",
+	},
+	{
+		specPath: "docs/specifications/operator-protocol.message.schema.json",
+		pubPath:  "docs/user/schemas/operator-message.schema.json",
 	},
 	{
 		specPath: "docs/specifications/operational-events.schema.json",

@@ -1,0 +1,944 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wyrd.foo/wyrwood/schemas/operator-message.json",
+  "title": "Wyrwood operator message",
+  "description": "One line of the wyrwood-operator SSH subsystem, without its newline.",
+  "type": "object",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/response"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "description": "One line a client sends.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/whoami-request"
+        },
+        {
+          "$ref": "#/$defs/policy-list-request"
+        },
+        {
+          "$ref": "#/$defs/policy-get-request"
+        },
+        {
+          "$ref": "#/$defs/policy-put-request"
+        },
+        {
+          "$ref": "#/$defs/binding-list-request"
+        },
+        {
+          "$ref": "#/$defs/binding-get-request"
+        },
+        {
+          "$ref": "#/$defs/bind-request"
+        },
+        {
+          "$ref": "#/$defs/binding-change-request"
+        },
+        {
+          "$ref": "#/$defs/unbind-request"
+        }
+      ]
+    },
+    "response": {
+      "description": "One line the controller answers a request with. A response does not name its operation: a client reads the body as the response of the request it answers.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/whoami-response"
+        },
+        {
+          "$ref": "#/$defs/policy-list-response"
+        },
+        {
+          "$ref": "#/$defs/policy-get-response"
+        },
+        {
+          "$ref": "#/$defs/policy-put-response"
+        },
+        {
+          "$ref": "#/$defs/binding-list-response"
+        },
+        {
+          "$ref": "#/$defs/binding-get-response"
+        },
+        {
+          "$ref": "#/$defs/bind-response"
+        },
+        {
+          "$ref": "#/$defs/binding-change-response"
+        },
+        {
+          "$ref": "#/$defs/unbind-response"
+        },
+        {
+          "$ref": "#/$defs/error-response"
+        }
+      ]
+    },
+    "whoami-request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "operation"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "whoami"
+        }
+      }
+    },
+    "policy-list-request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "operation"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "policy-list"
+        }
+      }
+    },
+    "policy-get-request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "operation",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "policy-get"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "policy-put-request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "operation",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "policy-put"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "hcl"
+          ],
+          "properties": {
+            "name": {
+              "$ref": "https://wyrd.foo/wyrwood/schemas/policy.json#/properties/name"
+            },
+            "hcl": {
+              "$ref": "https://wyrd.foo/wyrwood/schemas/policy.json#/properties/openbao/properties/policy"
+            },
+            "ssh": {
+              "$ref": "#/$defs/policy-ssh"
+            }
+          }
+        }
+      }
+    },
+    "binding-list-request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "operation",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "binding-list"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "agent": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "binding-get-request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "operation",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "binding-get"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "bind-request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "operation",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "bind"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "agent",
+            "key",
+            "policies"
+          ],
+          "properties": {
+            "agent": {
+              "type": "string",
+              "minLength": 1
+            },
+            "key": {
+              "$ref": "#/$defs/key"
+            },
+            "policies": {
+              "$ref": "#/$defs/policy-selection"
+            },
+            "settings": {
+              "$ref": "#/$defs/request-settings"
+            }
+          }
+        }
+      }
+    },
+    "binding-change-request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "operation",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "binding-change"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "revision",
+            "policies"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "policies": {
+              "$ref": "#/$defs/policy-selection"
+            },
+            "settings": {
+              "$ref": "#/$defs/request-settings"
+            }
+          }
+        }
+      }
+    },
+    "unbind-request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "operation",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "operation": {
+          "const": "unbind"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "agent": {
+              "type": "string",
+              "minLength": 1
+            },
+            "key": {
+              "$ref": "#/$defs/key"
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "id"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "agent"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "key"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "required": [
+                "agent",
+                "key"
+              ],
+              "not": {
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "whoami-response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "body": {
+          "$ref": "#/$defs/identity"
+        }
+      }
+    },
+    "policy-list-response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "body": {
+          "$ref": "#/$defs/policies"
+        }
+      }
+    },
+    "policy-get-response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "body": {
+          "$ref": "#/$defs/policy"
+        }
+      }
+    },
+    "policy-put-response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "body": {
+          "$ref": "#/$defs/policy"
+        }
+      }
+    },
+    "binding-list-response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "body": {
+          "$ref": "#/$defs/bindings"
+        }
+      }
+    },
+    "binding-get-response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "body": {
+          "$ref": "#/$defs/binding"
+        }
+      }
+    },
+    "bind-response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "body": {
+          "$ref": "#/$defs/binding"
+        }
+      }
+    },
+    "binding-change-response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "body": {
+          "$ref": "#/$defs/binding"
+        }
+      }
+    },
+    "unbind-response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "body"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "body": {
+          "$ref": "#/$defs/unbind-result"
+        }
+      }
+    },
+    "error-response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "error"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "error": {
+          "$ref": "#/$defs/error"
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "not-approved",
+            "outside-grant",
+            "not-found",
+            "binding-differs",
+            "revision-differs",
+            "invalid",
+            "pending",
+            "failed"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "part": {
+          "enum": [
+            "name",
+            "openbao",
+            "ssh",
+            "contract",
+            "key",
+            "selection",
+            "settings"
+          ]
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "fingerprint",
+        "grant"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "maxLength": 64
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^SHA256:"
+        },
+        "grant": {
+          "$ref": "#/$defs/grant"
+        }
+      }
+    },
+    "grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agents",
+        "policies",
+        "actions"
+      ],
+      "properties": {
+        "agents": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "string"
+          },
+          "description": "Exact names, or the single entry * for all names. An empty list permits nothing."
+        },
+        "policies": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "string"
+          },
+          "description": "Exact names, or the single entry * for all names. An empty list permits nothing."
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "read",
+              "bind",
+              "policy-write"
+            ]
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "policy-selection": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "policy-ssh": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "transit-keys": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/policy.json#/properties/ssh/properties/transit-keys"
+        },
+        "ca-roles": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/policy.json#/properties/ssh/properties/ca-roles"
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "revision",
+        "hcl"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/policy.json#/properties/name"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "hcl": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/policy.json#/properties/openbao/properties/policy"
+        },
+        "ssh": {
+          "$ref": "#/$defs/policy-ssh"
+        },
+        "value-names": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "maxLength": 64
+          },
+          "maxItems": 16,
+          "description": "The binding values that a binding of this policy must set."
+        }
+      }
+    },
+    "policies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policies"
+      ],
+      "properties": {
+        "policies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/policy"
+          }
+        }
+      }
+    },
+    "key": {
+      "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/key"
+    },
+    "request-settings": {
+      "description": "Settings in a request. An absent or empty field takes the controller's default.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "token-ttl": {
+          "type": "string",
+          "pattern": "^([0-9]+(m|h))?$"
+        },
+        "token-max-ttl": {
+          "type": "string",
+          "pattern": "^([0-9]+(m|h))?$"
+        },
+        "access-group": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967294
+        },
+        "enforcement": {
+          "enum": [
+            "",
+            "report",
+            "recreate"
+          ]
+        },
+        "values": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/effective/properties/settings/properties/values"
+        }
+      }
+    },
+    "settings": {
+      "description": "A binding's settings as stored, with the defaults filled in.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "token-ttl": {
+          "type": "string",
+          "pattern": "^[0-9]+(m|h)$"
+        },
+        "token-max-ttl": {
+          "type": "string",
+          "pattern": "^[0-9]+(m|h)$"
+        },
+        "access-group": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967294
+        },
+        "enforcement": {
+          "enum": [
+            "report",
+            "recreate"
+          ]
+        },
+        "values": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/effective/properties/settings/properties/values"
+        }
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "agent",
+        "key",
+        "policies",
+        "settings",
+        "revision",
+        "applied",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/id"
+        },
+        "agent": {
+          "type": "string"
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "policies": {
+          "$ref": "#/$defs/policy-selection"
+        },
+        "settings": {
+          "$ref": "#/$defs/settings"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "applied": {
+          "type": "boolean",
+          "description": "Whether OpenBao holds the binding's current selection."
+        },
+        "status": {
+          "$ref": "#/$defs/binding-status"
+        }
+      }
+    },
+    "bindings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bindings"
+      ],
+      "properties": {
+        "bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/binding"
+          }
+        }
+      }
+    },
+    "binding-status": {
+      "description": "What the controller knows of a binding's readiness. Only a live agent session supplies consumers, token, outcome, failed-items, reason and last-error, except the outcome and reason of a failed recreate that left no container.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "binding",
+        "agent",
+        "key",
+        "agent-connected",
+        "readiness",
+        "containers",
+        "consumers"
+      ],
+      "properties": {
+        "binding": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/id"
+        },
+        "agent": {
+          "type": "string"
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "agent-connected": {
+          "type": "boolean"
+        },
+        "last-report": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "readiness": {
+          "enum": [
+            "ready",
+            "waiting",
+            "failed",
+            "unknown"
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "agent-disconnected",
+              "agent-report",
+              "container",
+              "consumer-directory",
+              "access-group",
+              "sockets",
+              "token",
+              "conformance"
+            ]
+          },
+          "description": "What keeps the binding from being ready. Absent when it is ready."
+        },
+        "containers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "state"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/container/properties/id"
+              },
+              "name": {
+                "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/container/properties/name"
+              },
+              "state": {
+                "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/container/properties/state"
+              }
+            }
+          }
+        },
+        "consumers": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/binding-status/properties/consumers"
+        },
+        "token": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/binding-status/properties/token"
+        },
+        "outcome": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/binding-status/properties/outcome"
+        },
+        "failed-items": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/binding-status/properties/failed-items"
+        },
+        "reason": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/binding-status/properties/reason"
+        },
+        "last-error": {
+          "$ref": "https://wyrd.foo/wyrwood/schemas/agent-controller-message.json#/$defs/binding-status/properties/last-error"
+        }
+      }
+    },
+    "unbind-result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "removed"
+      ],
+      "properties": {
+        "removed": {
+          "type": "boolean"
+        },
+        "token-live": {
+          "type": "boolean"
+        },
+        "warning": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

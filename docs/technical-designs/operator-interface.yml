@@ -1,5 +1,6 @@
 $schema: https://refinery.systems/ontology/technical-design
 relationships:
+  references: operator-protocol
   exposes:
     - operator-key-acts-without-sign-in
   related-to:
@@ -72,38 +73,26 @@ proposed-design:
     covers every binding that holds it. A refused change records its operation with the
     outcome `denied` and the error `outside-grant`.
   transport: >-
-    A connection opens the `wyrwood-operator` SSH subsystem and sends one JSON object
-    per line, and the controller answers each with one line. A request has `version`,
-    `operation`, and `body`, and a response has `version` and either `body` or `error`.
-    A request is less than 1 MiB and a response less than 16 MiB. A result that does not
-    fit is an error that asks for one agent. An unknown field, operation, or version is
-    refused. The operations are `whoami`, `policy-list`, `policy-get`, `policy-put`,
-    `binding-list`, `binding-get`, `bind`, `binding-change`, and `unbind`. An error has
-    a closed `code`, fixed `message` text, and the `part` of the request it is about
-    when one part owns it. No response holds a token, a secret identifier, or an AppRole
-    name.
+    A connection opens the `wyrwood-operator` SSH subsystem and exchanges one JSON
+    object per line, as the operator protocol specification defines: its transport
+    and limits, its operations with their request and response bodies, its error
+    codes, and what a repeated request does. The Go types of the `operator` package
+    encode the messages, and the controller decodes with the same types, so that
+    both ends hold one definition. Every request reads the key again before the
+    controller reads the request.
   repeating-a-command: >-
-    Putting the same policy source again changes nothing. A bind with the selection the
-    key is bound to returns the binding, and also finishes an assignment that OpenBao
-    could not apply before. A bind with another selection fails with `binding-differs`
-    and changes nothing. A change to the selection the binding holds, at the binding's
-    current revision, returns the binding and also finishes an assignment that OpenBao
-    could not apply before. An unbind of a binding that is not there succeeds. An unbind
-    whose token could stay valid succeeds with a warning.
+    A script runs a command again with no need to know how far the earlier run got,
+    and the specification states the result for each operation. `bind` compares the
+    effective selection and not the request text, so that settings left out and
+    settings that name the defaults are the same selection.
   binding-change: >-
     A change replaces an existing binding's policies and settings, including the values
-    its policies read. It names the binding by its ID and the revision it read, which
-    `binding-get` and `binding-list` return. It applies as an edit in the web interface
-    does: the binding keeps its ID, AppRole, and consumer directory, the container's old
-    token is revoked, and the agent logs in again with the new selection, so a running
-    container reads with it with no restart and its sockets stay in place. Settings are
-    replaced whole, and an empty field takes the controller's default. A change whose
-    revision is not the binding's fails with `revision-differs` and changes nothing, as
-    a stale edit in the web interface does, also when it selects what the binding
-    holds. A change saved before OpenBao applied it fails with `pending` and gives the
-    binding a new revision: the same change, sent with that revision, finishes it.
-    `bind` never changes a binding, so that a script cannot read a binding as what it
-    asked for when it is not.
+    its policies read. It applies as an edit in the web interface does: the binding keeps
+    its ID, AppRole, and consumer directory, the container's old token is revoked, and the
+    agent logs in again with the new selection, so a running container reads with it with
+    no restart and its sockets stay in place. The change names the revision it read, so
+    that a stale edit fails as it does in the web interface. `bind` never changes a
+    binding, so that a script cannot read a binding as what it asked for when it is not.
   policy-put: >-
     A put sets a policy's HCL. A new policy takes the default contract and token
     renewal. A policy that exists keeps its contract, and it keeps its SSH identities
