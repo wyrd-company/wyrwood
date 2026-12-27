@@ -15,10 +15,3 @@ reflow-mode = "normalize"
 # Intentional owns line wrapping and list spacing in the generated changelogs.
 "CHANGELOG.md" = ["MD013", "MD076"]
 "docs/user/CHANGELOG.md" = ["MD013", "MD076"]
-# The documentation generator owns the wrapping of its reference pages.
-"docs/user/configuration.md" = ["MD013"]
-"docs/user/policy-reference.md" = ["MD013"]
-"docs/user/agent-controller-protocol-reference.md" = ["MD013"]
-"docs/user/operational-events-reference.md" = ["MD013"]
-"docs/user/cli-reference.md" = ["MD013"]
-"docs/user/operator-go-reference.md" = ["MD013"]

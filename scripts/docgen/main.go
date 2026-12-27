@@ -31,7 +31,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -813,15 +812,10 @@ func generateConfigurationPage(controllerSchema, agentSchema map[string]any) (st
 	buf.WriteString("    - configuration\n")
 	buf.WriteString("---\n\n")
 	buf.WriteString(generatedMarker + "\n\n")
-	buf.WriteString("This reference is generated from the canonical controller and agent JSON\n")
-	buf.WriteString("Schemas. For conceptual guidance on policies, access groups, and token\n")
-	buf.WriteString("lifetimes, see [Policies, bindings, and contracts](policies-and-contracts.md).\n\n")
+	buf.WriteString("This reference is generated from the canonical controller and agent JSON Schemas. For conceptual guidance on policies, access groups, and token lifetimes, see [Policies, bindings, and contracts](policies-and-contracts.md).\n\n")
 
 	buf.WriteString("## Configuration sources and precedence\n\n")
-	buf.WriteString("Wyrwood reads strict YAML files bounded to 1 MiB and rejects unknown fields.\n")
-	buf.WriteString("Settings are loaded from files only; environment variables do not override\n")
-	buf.WriteString("configuration fields or secret paths, and no project-local or admin-policy\n")
-	buf.WriteString("override layer exists.\n\n")
+	buf.WriteString("Wyrwood reads strict YAML files bounded to 1 MiB and rejects unknown fields. Settings are loaded from files only; environment variables do not override configuration fields or secret paths, and no project-local or admin-policy override layer exists.\n\n")
 	buf.WriteString("| Component | Default file | CLI flag override | Environment override | Secret inputs |\n")
 	buf.WriteString("| --- | --- | --- | --- | --- |\n")
 	buf.WriteString("| Controller | `/etc/wyrwood/controller.yml` | `--config PATH` on `controller serve`, `controller host-key`, and `controller openbao-admin` | None | `openbao.approle.secret-id-file` and `oidc.client-secret-file` (mounted files only; inline secrets are rejected) |\n")
@@ -829,39 +823,29 @@ func generateConfigurationPage(controllerSchema, agentSchema map[string]any) (st
 	buf.WriteString("| Operator CLI | `<user-config-dir>/wyrwood/operator.json` | `--config PATH` on operator, policy, bind, binding, and unbind commands | `SSH_AUTH_SOCK` only when profile uses `agent-key` | Key file (`operator_key`) or selected SSH agent key |\n\n")
 
 	buf.WriteString("## Downloads and validated examples\n\n")
-	buf.WriteString("- Controller schema (`$id: " + fmt.Sprint(controllerSchema["$id"]) + "`):\n")
-	buf.WriteString("  [controller-configuration.schema.json](schemas/controller-configuration.schema.json)\n")
-	buf.WriteString("- Agent schema (`$id: " + fmt.Sprint(agentSchema["$id"]) + "`):\n")
-	buf.WriteString("  [agent-configuration.schema.json](schemas/agent-configuration.schema.json)\n")
+	buf.WriteString("- Controller schema (`$id: " + fmt.Sprint(controllerSchema["$id"]) + "`): [controller-configuration.schema.json](schemas/controller-configuration.schema.json)\n")
+	buf.WriteString("- Agent schema (`$id: " + fmt.Sprint(agentSchema["$id"]) + "`): [agent-configuration.schema.json](schemas/agent-configuration.schema.json)\n")
 	buf.WriteString("- Validated controller example: [controller.yml](examples/controller.yml)\n")
 	buf.WriteString("- Validated agent example: [agent.yml](examples/agent.yml)\n\n")
 
 	buf.WriteString("## Controller configuration\n\n")
-	buf.WriteString("Schema title: " + fmt.Sprint(controllerSchema["title"]) + ". Unknown properties\n")
-	buf.WriteString("are rejected at every object level.\n\n")
+	buf.WriteString("Schema title: " + fmt.Sprint(controllerSchema["title"]) + ". Unknown properties are rejected at every object level.\n\n")
 	writeFieldTable(&buf, collectSchemaRows(controllerSchema, controllerSchema, ""))
 	buf.WriteString("\n")
 	buf.WriteString("Runtime bounds enforced by the controller loader:\n\n")
 	buf.WriteString("- `http.session-ttl` must be a Go duration between `15m` and `24h`.\n")
-	buf.WriteString("- `update-checks.interval` and `update-checks.timeout` must be positive Go\n")
-	buf.WriteString("  durations.\n")
-	buf.WriteString("- `openbao.secret-mounts` entries must have unique `path` values, no slashes,\n")
-	buf.WriteString("  and cannot name reserved roots (`sys`, `auth`, `identity`, `cubbyhole`, or\n")
-	buf.WriteString("  `audit`).\n")
-	buf.WriteString("- `openbao.ui-url` requires `https://` (loopback `http://` for local tests),\n")
-	buf.WriteString("  no userinfo, query, fragment, or percent escapes, and a canonical non-root\n")
-	buf.WriteString("  `openbao.namespace`.\n")
+	buf.WriteString("- `update-checks.interval` and `update-checks.timeout` must be positive Go durations.\n")
+	buf.WriteString("- `openbao.secret-mounts` entries must have unique `path` values, no slashes, and cannot name reserved roots (`sys`, `auth`, `identity`, `cubbyhole`, or `audit`).\n")
+	buf.WriteString("- `openbao.ui-url` requires `https://` (loopback `http://` for local tests), no userinfo, query, fragment, or percent escapes, and a canonical non-root `openbao.namespace`.\n")
 	buf.WriteString("- `oidc.redirect-url` must end in `/auth/callback` with no query or fragment.\n\n")
 
 	buf.WriteString("## Agent configuration\n\n")
-	buf.WriteString("Schema title: " + fmt.Sprint(agentSchema["title"]) + ". Unknown properties\n")
-	buf.WriteString("are rejected at every object level.\n\n")
+	buf.WriteString("Schema title: " + fmt.Sprint(agentSchema["title"]) + ". Unknown properties are rejected at every object level.\n\n")
 	writeFieldTable(&buf, collectSchemaRows(agentSchema, agentSchema, ""))
 	buf.WriteString("\n")
 	buf.WriteString("Runtime bounds enforced by the agent loader:\n\n")
 	buf.WriteString("- `engine.socket` and `engine.proxy-socket` must be distinct canonical paths.\n")
-	buf.WriteString("- `timeouts.engine`, `timeouts.controller`, and `timeouts.openbao` default to\n")
-	buf.WriteString("  `10s` and must be between `100ms` and `30s` (`^[0-9]+(ms|s|m)$`).\n")
+	buf.WriteString("- `timeouts.engine`, `timeouts.controller`, and `timeouts.openbao` default to `10s` and must be between `100ms` and `30s` (`^[0-9]+(ms|s|m)$`).\n")
 	buf.WriteString("- `timeouts.sign` defaults to `30s` and must be between `100ms` and `2m`.\n")
 	return buf.String(), nil
 }
@@ -877,18 +861,14 @@ func generatePolicyPage(policySchema map[string]any) (string, error) {
 	buf.WriteString("    - policy\n")
 	buf.WriteString("---\n\n")
 	buf.WriteString(generatedMarker + "\n\n")
-	buf.WriteString("This reference is generated from the canonical Wyrwood policy JSON Schema.\n")
-	buf.WriteString("For how policies compose and apply to containers, see\n")
-	buf.WriteString("[Policies, bindings, and contracts](policies-and-contracts.md).\n\n")
+	buf.WriteString("This reference is generated from the canonical Wyrwood policy JSON Schema. For how policies compose and apply to containers, see [Policies, bindings, and contracts](policies-and-contracts.md).\n\n")
 
 	buf.WriteString("## Downloads and validated example\n\n")
-	buf.WriteString("- Policy schema (`$id: " + fmt.Sprint(policySchema["$id"]) + "`):\n")
-	buf.WriteString("  [policy.schema.json](schemas/policy.schema.json)\n")
+	buf.WriteString("- Policy schema (`$id: " + fmt.Sprint(policySchema["$id"]) + "`): [policy.schema.json](schemas/policy.schema.json)\n")
 	buf.WriteString("- Validated policy document example: [policy.json](examples/policy.json)\n\n")
 
 	buf.WriteString("## Fields\n\n")
-	buf.WriteString("Schema title: " + fmt.Sprint(policySchema["title"]) + ". Unknown properties\n")
-	buf.WriteString("are rejected at every object level.\n\n")
+	buf.WriteString("Schema title: " + fmt.Sprint(policySchema["title"]) + ". Unknown properties are rejected at every object level.\n\n")
 	writeFieldTable(&buf, collectSchemaRows(policySchema, policySchema, ""))
 	buf.WriteString("\n")
 
@@ -906,8 +886,7 @@ func generatePolicyPage(policySchema map[string]any) (string, error) {
 	buf.WriteString("## Policy lifecycle and placeholder rules\n\n")
 	buf.WriteString("- Policy documents are bounded to 1 MiB and contain no secrets.\n")
 	buf.WriteString("- `openbao.policy` uses OpenBao ACL HCL 1 syntax (native or JSON dialect).\n")
-	buf.WriteString("- Path stanzas may include `{{binding.<name>}}` placeholders (at most 16\n")
-	buf.WriteString("  names per policy, matching `^[a-z][a-z0-9_]*$`, max 64 bytes).\n")
+	buf.WriteString("- Path stanzas may include `{{binding.<name>}}` placeholders (at most 16 names per policy, matching `^[a-z][a-z0-9_]*$`, max 64 bytes).\n")
 	buf.WriteString("- `contract.env` expands `{mount-target}` to `contract.mount-target`.\n")
 	return buf.String(), nil
 }
@@ -944,8 +923,7 @@ func generateCLIPage(root string) (string, error) {
 	buf.WriteString("    - command-line-interface\n")
 	buf.WriteString("---\n\n")
 	buf.WriteString(generatedMarker + "\n\n")
-	buf.WriteString("This reference is generated from the `wyrwood` command parser help strings\n")
-	buf.WriteString("and exit-code definitions so `--help` and published documentation stay aligned.\n\n")
+	buf.WriteString("This reference is generated from the `wyrwood` command parser help strings and exit-code definitions so `--help` and published documentation stay aligned.\n\n")
 
 	buf.WriteString("## Top-level usage\n\n")
 	buf.WriteString("```text\n")
@@ -971,10 +949,7 @@ func generateCLIPage(root string) (string, error) {
 	buf.WriteString("```\n\n")
 
 	buf.WriteString("## Output formats\n\n")
-	buf.WriteString("Commands that support `--output` emit human-readable text by default, or one\n")
-	buf.WriteString("versioned closed JSON object with `--output json` on standard output.\n")
-	buf.WriteString("Categorical errors go to standard error and never include raw filesystem,\n")
-	buf.WriteString("engine, SSH, or OpenBao error text.\n\n")
+	buf.WriteString("Commands that support `--output` emit human-readable text by default, or one versioned closed JSON object with `--output json` on standard output. Categorical errors go to standard error and never include raw filesystem, engine, SSH, or OpenBao error text.\n\n")
 
 	buf.WriteString("## Exit statuses\n\n")
 	buf.WriteString("| Status | Constant | Meaning |\n")
@@ -1166,22 +1141,18 @@ func generateOperatorGoPage(root string) (string, error) {
 	buf.WriteString("---\n\n")
 	buf.WriteString(generatedMarker + "\n\n")
 	buf.WriteString("Import path: `github.com/wyrd-company/wyrwood/operator`\n\n")
-	buf.WriteString("This reference is generated from the exported Go declarations and doc comments\n")
-	buf.WriteString("in `operator/`. The [operator message schema](schemas/operator-message.schema.json)\n")
-	buf.WriteString("defines the lines that the package exchanges with the controller. To write a\n")
-	buf.WriteString("client without the package, see\n")
-	buf.WriteString("[Write a client in another language](developer-guides.md#write-a-client-in-another-language).\n\n")
+	buf.WriteString("This reference is generated from the exported Go declarations and doc comments in `operator/`. The [operator message schema](schemas/operator-message.schema.json) defines the lines that the package exchanges with the controller. To write a client without the package, see [Write a client in another language](developer-guides.md#write-a-client-in-another-language).\n\n")
 
 	if pkg.Doc != "" {
 		buf.WriteString("## Overview\n\n")
-		buf.WriteString(wrapProse(pkg.Doc, 78) + "\n\n")
+		buf.WriteString(joinProse(pkg.Doc) + "\n\n")
 	}
 
 	if len(pkg.Consts) > 0 {
 		buf.WriteString("## Constants\n\n")
 		for _, c := range pkg.Consts {
 			if c.Doc != "" {
-				buf.WriteString(wrapProse(c.Doc, 78) + "\n\n")
+				buf.WriteString(joinProse(c.Doc) + "\n\n")
 			}
 			buf.WriteString("```go\n" + formatASTNode(fset, c.Decl) + "\n```\n\n")
 		}
@@ -1191,7 +1162,7 @@ func generateOperatorGoPage(root string) (string, error) {
 		buf.WriteString("## Variables and sentinel errors\n\n")
 		for _, v := range pkg.Vars {
 			if v.Doc != "" {
-				buf.WriteString(wrapProse(v.Doc, 78) + "\n\n")
+				buf.WriteString(joinProse(v.Doc) + "\n\n")
 			}
 			buf.WriteString("```go\n" + formatASTNode(fset, v.Decl) + "\n```\n\n")
 		}
@@ -1203,7 +1174,7 @@ func generateOperatorGoPage(root string) (string, error) {
 			buf.WriteString("### `" + fn.Name + "`\n\n")
 			buf.WriteString("```go\n" + formatASTNode(fset, fn.Decl) + "\n```\n\n")
 			if fn.Doc != "" {
-				buf.WriteString(wrapProse(fn.Doc, 78) + "\n\n")
+				buf.WriteString(joinProse(fn.Doc) + "\n\n")
 			}
 		}
 	}
@@ -1213,7 +1184,7 @@ func generateOperatorGoPage(root string) (string, error) {
 		for _, t := range pkg.Types {
 			buf.WriteString("### `" + t.Name + "`\n\n")
 			if t.Doc != "" {
-				buf.WriteString(wrapProse(t.Doc, 78) + "\n\n")
+				buf.WriteString(joinProse(t.Doc) + "\n\n")
 			}
 			buf.WriteString("```go\n" + formatASTNode(fset, t.Decl) + "\n```\n\n")
 			if rows := extractStructFieldRows(fset, t.Decl); len(rows) > 0 {
@@ -1226,13 +1197,13 @@ func generateOperatorGoPage(root string) (string, error) {
 			}
 			for _, c := range t.Consts {
 				if c.Doc != "" {
-					buf.WriteString(wrapProse(c.Doc, 78) + "\n\n")
+					buf.WriteString(joinProse(c.Doc) + "\n\n")
 				}
 				buf.WriteString("```go\n" + formatASTNode(fset, c.Decl) + "\n```\n\n")
 			}
 			for _, v := range t.Vars {
 				if v.Doc != "" {
-					buf.WriteString(wrapProse(v.Doc, 78) + "\n\n")
+					buf.WriteString(joinProse(v.Doc) + "\n\n")
 				}
 				buf.WriteString("```go\n" + formatASTNode(fset, v.Decl) + "\n```\n\n")
 			}
@@ -1240,14 +1211,14 @@ func generateOperatorGoPage(root string) (string, error) {
 				buf.WriteString("#### `" + fn.Name + "`\n\n")
 				buf.WriteString("```go\n" + formatASTNode(fset, fn.Decl) + "\n```\n\n")
 				if fn.Doc != "" {
-					buf.WriteString(wrapProse(fn.Doc, 78) + "\n\n")
+					buf.WriteString(joinProse(fn.Doc) + "\n\n")
 				}
 			}
 			for _, m := range t.Methods {
 				buf.WriteString("#### `(" + t.Name + ") " + m.Name + "`\n\n")
 				buf.WriteString("```go\n" + formatASTNode(fset, m.Decl) + "\n```\n\n")
 				if m.Doc != "" {
-					buf.WriteString(wrapProse(m.Doc, 78) + "\n\n")
+					buf.WriteString(joinProse(m.Doc) + "\n\n")
 				}
 			}
 		}
@@ -1319,20 +1290,13 @@ func generateProtocolPage(msgSchema map[string]any) (string, error) {
 	buf.WriteString("    - agent-controller-protocol\n")
 	buf.WriteString("---\n\n")
 	buf.WriteString(generatedMarker + "\n\n")
-	buf.WriteString("This reference is generated from the canonical agent-controller message JSON\n")
-	buf.WriteString("Schema. Agents and the controller exchange newline-delimited JSON messages\n")
-	buf.WriteString("over the `wyrwood` SSH subsystem (protocol version 2, maximum line size 1 MiB,\n")
-	buf.WriteString("unknown fields rejected).\n\n")
+	buf.WriteString("This reference is generated from the canonical agent-controller message JSON Schema. Agents and the controller exchange newline-delimited JSON messages over the `wyrwood` SSH subsystem (protocol version 2, maximum line size 1 MiB, unknown fields rejected).\n\n")
 
 	buf.WriteString("## Downloads and validated examples\n\n")
-	buf.WriteString("- Message schema (`$id: " + fmt.Sprint(msgSchema["$id"]) + "`):\n")
-	buf.WriteString("  [agent-controller-message.schema.json](schemas/agent-controller-message.schema.json)\n")
-	buf.WriteString("- Imported policy schema (referenced by `#/$defs/effective/properties/ssh`):\n")
-	buf.WriteString("  [policy.schema.json](schemas/policy.schema.json)\n")
-	buf.WriteString("- Validated `hello` message example:\n")
-	buf.WriteString("  [agent-controller-hello.json](examples/agent-controller-hello.json)\n")
-	buf.WriteString("- Validated `policy-set` message example:\n")
-	buf.WriteString("  [agent-controller-policy-set.json](examples/agent-controller-policy-set.json)\n\n")
+	buf.WriteString("- Message schema (`$id: " + fmt.Sprint(msgSchema["$id"]) + "`): [agent-controller-message.schema.json](schemas/agent-controller-message.schema.json)\n")
+	buf.WriteString("- Imported policy schema (referenced by `#/$defs/effective/properties/ssh`): [policy.schema.json](schemas/policy.schema.json)\n")
+	buf.WriteString("- Validated `hello` message example: [agent-controller-hello.json](examples/agent-controller-hello.json)\n")
+	buf.WriteString("- Validated `policy-set` message example: [agent-controller-policy-set.json](examples/agent-controller-policy-set.json)\n\n")
 
 	buf.WriteString("## Message envelope\n\n")
 	writeFieldTable(&buf, collectSchemaRows(msgSchema, msgSchema, ""))
@@ -1399,15 +1363,11 @@ func generateEventsPage(eventSchema map[string]any) (string, error) {
 	buf.WriteString("    - operational-events\n")
 	buf.WriteString("---\n\n")
 	buf.WriteString(generatedMarker + "\n\n")
-	buf.WriteString("This reference is generated from the canonical operational event JSON Schema.\n")
-	buf.WriteString("Events are closed, bounded categorical records with no tokens, secret values,\n")
-	buf.WriteString("request bodies, paths, signatures, or raw upstream error text.\n\n")
+	buf.WriteString("This reference is generated from the canonical operational event JSON Schema. Events are closed, bounded categorical records with no tokens, secret values, request bodies, paths, signatures, or raw upstream error text.\n\n")
 
 	buf.WriteString("## Downloads and validated example\n\n")
-	buf.WriteString("- Operational event schema (`$id: " + fmt.Sprint(eventSchema["$id"]) + "`):\n")
-	buf.WriteString("  [operational-event.schema.json](schemas/operational-event.schema.json)\n")
-	buf.WriteString("- Validated event record example:\n")
-	buf.WriteString("  [operational-event.json](examples/operational-event.json)\n\n")
+	buf.WriteString("- Operational event schema (`$id: " + fmt.Sprint(eventSchema["$id"]) + "`): [operational-event.schema.json](schemas/operational-event.schema.json)\n")
+	buf.WriteString("- Validated event record example: [operational-event.json](examples/operational-event.json)\n\n")
 
 	buf.WriteString("## Event record fields\n\n")
 	writeFieldTable(&buf, collectSchemaRows(eventSchema, eventSchema, ""))
@@ -1442,32 +1402,13 @@ func generateEventsPage(eventSchema map[string]any) (string, error) {
 
 // --- Text helpers ---
 
-var multiSpace = regexp.MustCompile(`\s+`)
-
-func wrapProse(text string, width int) string {
+func joinProse(text string) string {
 	paragraphs := strings.Split(strings.TrimSpace(text), "\n\n")
 	out := make([]string, 0, len(paragraphs))
-	for _, para := range paragraphs {
-		para = strings.TrimSpace(para)
-		if para == "" {
-			continue
+	for _, paragraph := range paragraphs {
+		if line := strings.Join(strings.Fields(paragraph), " "); line != "" {
+			out = append(out, line)
 		}
-		words := strings.Fields(multiSpace.ReplaceAllString(para, " "))
-		if len(words) == 0 {
-			continue
-		}
-		var lines []string
-		current := words[0]
-		for _, w := range words[1:] {
-			if len(current)+1+len(w) <= width {
-				current += " " + w
-			} else {
-				lines = append(lines, current)
-				current = w
-			}
-		}
-		lines = append(lines, current)
-		out = append(out, strings.Join(lines, "\n"))
 	}
 	return strings.Join(out, "\n\n")
 }
