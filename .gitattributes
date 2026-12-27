@@ -8,6 +8,7 @@
 # Generated output and lockfiles are written by tools. Marking them collapses
 # them in pull request diffs, so nobody reviews them as if they were written by
 # hand.
+.devcontainer/devcontainer-lock.json linguist-generated=true
 internal/web/frontend/pnpm-lock.yaml linguist-generated=true
 go.sum linguist-generated=true
 docs/user/schemas/** linguist-generated=true
