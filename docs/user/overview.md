@@ -33,5 +33,4 @@ Mounting the directory rather than a socket file keeps a replaced socket visible
 
 Wyrwood retains only bounded, categorical operational events. They contain no tokens, secret values, signatures, payloads, paths, or raw upstream errors.
 
-The agent supports Linux hosts with Docker Engine. The controller runs anywhere a container can reach OpenBao and accept SSH connections from agents. For policy composition, access groups, and OpenBao namespace isolation, see [Policies, bindings, and contracts](policies-and-contracts.md). For programmatic integrations and schemas, see
-[Integration architecture and wire model](integration-model.md).
+The agent supports Linux hosts with Docker Engine. The controller runs anywhere a container can reach OpenBao and accept SSH connections from agents. For policy composition, access groups, and OpenBao namespace isolation, see [Policies, bindings, and contracts](policies-and-contracts.md). For programmatic integrations and schemas, see [Integration architecture and wire model](integration-model.md).

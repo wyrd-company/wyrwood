@@ -19,10 +19,7 @@ Both programmatic protocols run over the controller's SSH listener (`ssh.listen`
 - **Agent-controller subsystem (`wyrwood`, protocol version 2):** connects each host agent to the controller using newline-delimited JSON messages up to 1 MiB with unknown fields rejected. The SSH username is the agent's hostname. See [Agent-controller protocol reference](agent-controller-protocol-reference.md).
 - **Operator subsystem (`wyrwood-operator`, protocol version 1):** connects automation scripts and Go programs via `github.com/wyrd-company/wyrwood/operator` and the `wyrwood` operator CLI commands. The SSH username starts with `operator:<label>`, which cannot collide with an agent hostname. Operator keys have their own approval table and grant model; neither key kind can act as the other. See [Go operator package reference](operator-go-reference.md).
 
-Go programs use the `operator` package. A program in another language opens the `wyrwood-operator` subsystem itself, sends one JSON object per line, and reads one line for each. The
-[operator message schema](schemas/operator-message.schema.json)
-(`$id: https://wyrd.foo/wyrwood/schemas/operator-message.json`) defines every request, response, and error code. See
-[Write a client in another language](developer-guides.md#write-a-client-in-another-language).
+Go programs use the `operator` package. A program in another language opens the `wyrwood-operator` subsystem itself, sends one JSON object per line, and reads one line for each. The [operator message schema](schemas/operator-message.schema.json) (`$id: https://wyrd.foo/wyrwood/schemas/operator-message.json`) defines every request, response, and error code. See [Write a client in another language](developer-guides.md#write-a-client-in-another-language).
 
 ## Grant boundaries and least privilege
 

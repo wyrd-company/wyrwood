@@ -1,8 +1,6 @@
 # Editable operator key grants mockup
 
-Revision 2 for [Wyrwood #157](https://github.com/wyrd-company/wyrwood/issues/157), epic task 8. The operator rejected revision 1 on 2026-11-17 and
-[approved this revision](https://github.com/wyrd-company/wyrwood/pull/164#issuecomment-6948997455)
-the same day.
+Revision 2 for [Wyrwood #157](https://github.com/wyrd-company/wyrwood/issues/157), epic task 8. The operator rejected revision 1 on 2026-11-17 and [approved this revision](https://github.com/wyrd-company/wyrwood/pull/164#issuecomment-6948997455) the same day.
 
 Open [index.html](index.html) directly in a browser. It has fictional data and needs no server, credentials or network. Reload or **Reset demo** resets it.
 
@@ -24,8 +22,7 @@ The operator's feedback was relayed by the epic planner on 2026-11-17:
 - Removed policy-side permission badges, fingerprints and the yellow warning.
 - Removed separate review/confirmation pages and Cancel controls. Save applies edits directly; Validate checks without applying them.
 
-The revision keeps Wyrwood's existing palette, sidebar, panels, policy tabs and key grant preview. Reference screens: [Operator keys](../../user/assets/web-operator-keys.png), [Policy editor](../../user/assets/web-policy.png), and
-[Events](../../user/assets/web-events.png).
+The revision keeps Wyrwood's existing palette, sidebar, panels, policy tabs and key grant preview. Reference screens: [Operator keys](../../user/assets/web-operator-keys.png), [Policy editor](../../user/assets/web-policy.png), and [Events](../../user/assets/web-events.png).
 
 ## Implementation notes for task 10
 

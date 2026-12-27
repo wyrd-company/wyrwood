@@ -11,8 +11,7 @@ relationships:
     - operational-events
 ---
 
-Use these guides when automating Wyrwood from scripts or programs. For the complete Go API and CLI flags, see [Go operator package reference](operator-go-reference.md) and
-[Command-line reference](cli-reference.md).
+Use these guides when automating Wyrwood from scripts or programs. For the complete Go API and CLI flags, see [Go operator package reference](operator-go-reference.md) and [Command-line reference](cli-reference.md).
 
 ## Script policies and bindings with the CLI
 
@@ -132,8 +131,7 @@ The CLI `bind` command refuses to overwrite a different selection. Use `ChangeBi
 
 ## Write a client in another language
 
-A Go program uses the `operator` package. Any other program needs an SSH client library and the
-[operator message schema](schemas/operator-message.schema.json).
+A Go program uses the `operator` package. Any other program needs an SSH client library and the [operator message schema](schemas/operator-message.schema.json).
 
 1. Connect to the controller's SSH listener with public-key authentication and the username `operator:<label>`. A label is 1 to 64 letters, digits, `.`, `_`, and `-`, and starts with a letter or digit. Compare the SHA256 fingerprint of the host key with a pinned one, and stop when it differs.
 

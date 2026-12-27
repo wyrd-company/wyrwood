@@ -16,9 +16,7 @@ The controller is published as a container image. It needs a dedicated OpenBao n
 
 ### OpenBao
 
-Create the namespace and its mounts with an OpenBao administrator token.
-[Policies, bindings, and contracts](policies-and-contracts.md#openbao-namespace)
-explains why the namespace is required and gives the controller policy; save it as `controller.hcl`.
+Create the namespace and its mounts with an OpenBao administrator token. [Policies, bindings, and contracts](policies-and-contracts.md#openbao-namespace) explains why the namespace is required and gives the controller policy; save it as `controller.hcl`.
 
 ```bash
 bao namespace create wyrwood
@@ -204,8 +202,7 @@ Replace `<host-group-name>` with the host group name for GID 1000. Create a host
 sudo systemctl restart wyrwood-agent
 ```
 
-Members of this host group who can reach the sockets can use the binding's OpenBao and SSH permissions. See
-[Access group](policies-and-contracts.md#access-group).
+Members of this host group who can reach the sockets can use the binding's OpenBao and SSH permissions. See [Access group](policies-and-contracts.md#access-group).
 
 ### Start the agent
 

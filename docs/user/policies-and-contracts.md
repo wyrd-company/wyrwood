@@ -10,8 +10,7 @@ relationships:
 
 Policy lives on the controller. Agents receive the policies that match their containers and cache resolved assignments. A controller outage can be tolerated while the current tokens remain valid.
 
-For the exact YAML/JSON field tables and downloadable schemas, see [Configuration reference](configuration.md) and
-[Policy document reference](policy-reference.md).
+For the exact YAML/JSON field tables and downloadable schemas, see [Configuration reference](configuration.md) and [Policy document reference](policy-reference.md).
 
 ## Controller settings
 

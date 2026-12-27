@@ -95,8 +95,7 @@ The page is read-only. Edit the [controller configuration](configuration.md) and
 
 **Bindings** lists every binding of the approved agents, with the containers each one governs. Filter by agent or text, sort by container, agent, image, key, policies or state, and choose ascending or descending order. Disconnected rows retain the last report and show its age. A binding whose container the agent no longer reports stays in the list, marked **Not reported**, with its agent and key. This is not an error, and the binding applies again when a container with its key returns. **Edit** on a row, or a container's name, opens the binding's screen. **Back to bindings** returns to the list with the same filters and order.
 
-A `name` binding keeps its consumer directory and sockets while it has no container, also across an agent restart, so a replacement with that name can mount the directory on its first start. The agent revokes the token when the container goes. It gets a new token from the controller when a container with that name appears, usually within seconds of `docker create`. Until then, requests fail: `vault.sock` answers with status 503 and the error `no-token`. A binding on another key keeps its directory but not its sockets, unless it has a directory name: see
-[Bind a container before it exists](#bind-a-container-before-it-exists).
+A `name` binding keeps its consumer directory and sockets while it has no container, also across an agent restart, so a replacement with that name can mount the directory on its first start. The agent revokes the token when the container goes. It gets a new token from the controller when a container with that name appears, usually within seconds of `docker create`. Until then, requests fail: `vault.sock` answers with status 503 and the error `no-token`. A binding on another key keeps its directory but not its sockets, unless it has a directory name: see [Bind a container before it exists](#bind-a-container-before-it-exists).
 
 **Add binding** lists the reported containers that have no binding, with the same filters. Every container an agent reports is on one of these two pages. **Add binding** on a row, or a container's name, opens its bind screen. Links to the former `/containers` address go to **Bindings** and keep their agent filter, text filter, and sort. A container selected by a former link is not kept.
 
@@ -276,8 +275,7 @@ sudo wyrwood agent events --limit 50
 sudo wyrwood agent status --output json
 ```
 
-Successful output goes to standard output. Categorical errors go to standard error. Automation can distinguish usage, login, daemon, controller, grant, and fingerprint failures by exit status without parsing error text. For the full generated command list, options, and exit statuses, see [Command-line reference](cli-reference.md). For Go automation and scripting guides, see [Integrate scripts and programs](developer-guides.md) and
-[Go operator package reference](operator-go-reference.md).
+Successful output goes to standard output. Categorical errors go to standard error. Automation can distinguish usage, login, daemon, controller, grant, and fingerprint failures by exit status without parsing error text. For the full generated command list, options, and exit statuses, see [Command-line reference](cli-reference.md). For Go automation and scripting guides, see [Integrate scripts and programs](developer-guides.md) and [Go operator package reference](operator-go-reference.md).
 
 ## Agent and Engine proxy
 
@@ -290,8 +288,7 @@ sudo systemctl status wyrwood-agent.service wyrwood-engine-proxy.service
 
 The proxy permits four reads: container list, container inspect, filtered container events, and image inspect. It also permits container start, with no query or body. Stop, remove without volumes or force, and create are allowed only with host recreate enabled. All other Engine routes are denied. A compromised agent can start any stopped container, on any host. A recreate-enabled host still grants possible host-root authority to a compromised agent.
 
-A proxy failure leaves Engine operations unavailable while existing consumer sockets continue serving. Reconnect uses the filtered socket and full reconciliation; it does not switch to the raw Engine socket. A restart during recreation follows the
-[existing recovery procedure](policies-and-contracts.md#contract-enforcement).
+A proxy failure leaves Engine operations unavailable while existing consumer sockets continue serving. Reconnect uses the filtered socket and full reconciliation; it does not switch to the raw Engine socket. A restart during recreation follows the [existing recovery procedure](policies-and-contracts.md#contract-enforcement).
 
 ## OpenBao namespace secret access
 
@@ -315,8 +312,7 @@ Use the exact OIDC `sub` claim when managing aliases for this mount.
 
 Rerunning setup preserves the mount's alias setting.
 
-Have an OpenBao site administrator supply a provisioning token issued in the target namespace with the provisioning ACL below (also downloadable as
-[openbao-admin-provisioning-acl.hcl](examples/openbao-admin-provisioning-acl.hcl)):
+Have an OpenBao site administrator supply a provisioning token issued in the target namespace with the provisioning ACL below (also downloadable as [openbao-admin-provisioning-acl.hcl](examples/openbao-admin-provisioning-acl.hcl)):
 
 ```hcl
 path "sys/mounts" {

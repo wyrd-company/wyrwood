@@ -78,8 +78,7 @@ After approval, we start the host agent service so it connects and reports our `
 sudo wyrwood agent service start
 ```
 
-For a controller that runs its own local agent, see
-[Controller with a local agent](install.md#controller-with-a-local-agent).
+For a controller that runs its own local agent, see [Controller with a local agent](install.md#controller-with-a-local-agent).
 
 ## Write a policy
 
@@ -117,15 +116,13 @@ Now we open **Bindings** and select **Add binding**. The screen lists the report
 
 We select **Add binding** on the `app` row. On **Key and policies**, we select `teal`. On **Settings**, we leave **Access group** at owner-only (our tutorial container runs as root) and **Enforcement** at `report`. We select **Preview effective policy** to inspect the combined policy, then **Bind policies** to save. The agent creates `/run/wyrwood/containers/app` on the host, obtains the container's OpenBao token, and checks the contract.
 
-For non-root containers that need a host access group, see [Configure the access group](install.md#configure-the-access-group) and [Access group](policies-and-contracts.md#access-group). For pre-binding a container before it exists, see
-[Bind a container before it exists](operations.md#bind-a-container-before-it-exists).
+For non-root containers that need a host access group, see [Configure the access group](install.md#configure-the-access-group) and [Access group](policies-and-contracts.md#access-group). For pre-binding a container before it exists, see [Bind a container before it exists](operations.md#bind-a-container-before-it-exists).
 
 ![Binding policies to a container](assets/web-bind.png)
 
 ![Binding settings on their own tab](assets/web-bind-settings.png)
 
-Because `app` was started without the socket mount, Wyrwood reports it as non-conforming. Now we recreate `app` manually with `--mount type=bind` and the socket environment variables, keeping the same Docker name (`app`) and image (`wyrwood-tutorial:local`). For automatic single-shot recreation, see
-[Contract enforcement](policies-and-contracts.md#contract-enforcement).
+Because `app` was started without the socket mount, Wyrwood reports it as non-conforming. Now we recreate `app` manually with `--mount type=bind` and the socket environment variables, keeping the same Docker name (`app`) and image (`wyrwood-tutorial:local`). For automatic single-shot recreation, see [Contract enforcement](policies-and-contracts.md#contract-enforcement).
 
 ```bash
 docker rm -f app

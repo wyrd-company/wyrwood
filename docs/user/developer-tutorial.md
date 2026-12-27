@@ -40,8 +40,7 @@ Approve this key on the Operator keys screen of the controller web interface,
 and set its grant.
 ```
 
-Now we open **Operator keys** in the controller web interface, confirm the fingerprint matches, select `<agent-name>` (the connected agent's hostname shown on **Agents**) under **Agents**, enter `tutorial-kv` in **Other policy names** under **Policies**, leave **Read policies and bindings** checked and also check **Create, change, and remove bindings** and **Create and change policies** under **Actions**, and click **Approve key**. For how grants bound a key's reach, see
-[Integration architecture and wire model](integration-model.md).
+Now we open **Operator keys** in the controller web interface, confirm the fingerprint matches, select `<agent-name>` (the connected agent's hostname shown on **Agents**) under **Agents**, enter `tutorial-kv` in **Other policy names** under **Policies**, leave **Read policies and bindings** checked and also check **Create, change, and remove bindings** and **Create and change policies** under **Actions**, and click **Approve key**. For how grants bound a key's reach, see [Integration architecture and wire model](integration-model.md).
 
 We verify the approved grant from the command line:
 
