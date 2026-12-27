@@ -8,49 +8,23 @@ relationships:
   mitigates:
     - controller-token-blast-radius
 objective: >-
-  Let members of wyrwood_admins open the dedicated OpenBao namespace UI and
-  manage ad-hoc secrets using their own OpenBao identity. Keep the controller
-  service credential separate from the credential that configures OIDC.
+  Let members of wyrwood_admins open the dedicated OpenBao namespace UI and manage ad-hoc secrets using their own OpenBao identity. Keep the controller service credential separate from the credential that configures OIDC.
 background:
   current-design: >-
-    The controller authenticates operators through OIDC and uses an AppRole
-    to manage wyrwood-* policies, binding AppRoles, Transit keys, and SSH
-    roles. The OpenBao UI has its own authentication and namespace selection.
-    This design supplies the CLI and UI delta; controller and web-interface
-    remain the authority for their existing behavior.
+    The controller authenticates operators through OIDC and uses an AppRole to manage wyrwood-* policies, binding AppRoles, Transit keys, and SSH roles. The OpenBao UI has its own authentication and namespace selection. This design supplies the CLI and UI delta; controller and web-interface remain the authority for their existing behavior.
   problems:
     - Operators need a way to add secret values directly in OpenBao.
     - Controller sign-in does not issue an OpenBao token for a person.
 design-challenges:
   bootstrap-authority: >-
-    A credential that can write the admin policy and configure the OIDC role
-    can grant arbitrary namespace authority, regardless of the narrow names
-    in its ACL. It is an administrative credential, separate from runtime
-    controller and human secret-management credentials.
+    A credential that can write the admin policy and configure the OIDC role can grant arbitrary namespace authority, regardless of the narrow names in its ACL. It is an administrative credential, separate from runtime controller and human secret-management credentials.
   identity-authority: >-
-    Membership in wyrwood_admins admits a person to this role. OpenBao identity
-    entity or external-group policies are independent site grants. A dedicated
-    auth mount creates a separate alias boundary; the site administrator keeps
-    these aliases free of supplemental policies for this role.
+    Membership in wyrwood_admins admits a person to this role. OpenBao identity entity or external-group policies are independent site grants. A dedicated auth mount creates a separate alias boundary; the site administrator keeps these aliases free of supplemental policies for this role.
 proposed-design:
   high-level-overview: >-
-    An OpenBao site administrator runs a one-shot Wyrwood CLI command with a
-    separately supplied provisioning token. The command enables a dedicated
-    OIDC auth mount, writes one admin policy and one OIDC role, and exits.
-    The running controller receives no provisioning token and no auth-method
-    management permission. The browser opens OpenBao directly from two links.
-    Secret values and human OpenBao tokens stay outside the controller.
+    An OpenBao site administrator runs a one-shot Wyrwood CLI command with a separately supplied provisioning token. The command enables a dedicated OIDC auth mount, writes one admin policy and one OIDC role, and exits. The running controller receives no provisioning token and no auth-method management permission. The browser opens OpenBao directly from two links. Secret values and human OpenBao tokens stay outside the controller.
   namespace-and-resource-names: >-
-    Every API call carries X-Vault-Namespace from openbao.namespace. The CLI
-    requires an explicit non-root namespace and verifies that it exists before
-    writes; the supported site namespace is wyrwood. It never creates a
-    namespace. Resource names relative to that namespace are auth mount
-    admin-oidc, role admin, and ACL policy namespace-admin. The policy name is
-    outside wyrwood-* so the controller cannot overwrite it directly. The
-    configured AppRole mount and its controller role and policy retain their
-    names. All paths in this document are namespace-relative API paths, without
-    /v1 or the namespace prefix. The namespace can be nested; its full configured
-    path is used in the header and browser query parameter.
+    Every API call carries X-Vault-Namespace from openbao.namespace. The CLI requires an explicit non-root namespace and verifies that it exists before writes; the supported site namespace is wyrwood. It never creates a namespace. Resource names relative to that namespace are auth mount admin-oidc, role admin, and ACL policy namespace-admin. The policy name is outside wyrwood-* so the controller cannot overwrite it directly. The configured AppRole mount and its controller role and policy retain their names. All paths in this document are namespace-relative API paths, without /v1 or the namespace prefix. The namespace can be nested; its full configured path is used in the header and browser query parameter.
   command-contract: |-
     The additive command grammar is:
 
@@ -128,24 +102,7 @@ proposed-design:
     authority is not needed. A root or parent administrator can issue this
     token but is not the identity the CLI requires for routine use.
   configure-lifecycle: >-
-    Preflight checks the namespace, selected KV v2 mounts, all public inputs,
-    provisioning capabilities, and existing named resources before mutation.
-    A successful namespaced sys/mounts read confirms the namespace exists.
-    A new admin-oidc mount uses type oidc and description Wyrwood namespace admin
-    OIDC. Its listing_visibility is unauth so OpenBao's namespace sign-in page
-    offers it; this reveals the mount name and description before sign-in.
-    The generated policy starts with the HCL comment Managed by Wyrwood
-    openbao-admin. An occupied mount without the expected description, a policy
-    without that comment, or an additional role is a conflict, not a resource
-    to adopt. An owned mount with no role is a recoverable partial setup.
-    A dedicated mount contains only role admin. Configure creates the policy,
-    enables or verifies the mount, writes config, and writes the role last.
-    An owned mount can be reconfigured, including client-secret rotation, by
-    rerunning the explicit command. Updating policy or role changes authority
-    and remains an operator action. Writes are not transactional; failures
-    return categorical stage and partial-configuration status. The operator
-    reruns configure or uses remove. The command does not delete pre-existing
-    resources as automatic rollback and does not report a partial run as success.
+    Preflight checks the namespace, selected KV v2 mounts, all public inputs, provisioning capabilities, and existing named resources before mutation. A successful namespaced sys/mounts read confirms the namespace exists. A new admin-oidc mount uses type oidc and description Wyrwood namespace admin OIDC. Its listing_visibility is unauth so OpenBao's namespace sign-in page offers it; this reveals the mount name and description before sign-in. The generated policy starts with the HCL comment Managed by Wyrwood openbao-admin. An occupied mount without the expected description, a policy without that comment, or an additional role is a conflict, not a resource to adopt. An owned mount with no role is a recoverable partial setup. A dedicated mount contains only role admin. Configure creates the policy, enables or verifies the mount, writes config, and writes the role last. An owned mount can be reconfigured, including client-secret rotation, by rerunning the explicit command. Updating policy or role changes authority and remains an operator action. Writes are not transactional; failures return categorical stage and partial-configuration status. The operator reruns configure or uses remove. The command does not delete pre-existing resources as automatic rollback and does not report a partial run as success.
   oidc-config-and-role: |-
     The auth config sets oidc_discovery_url and bound_issuer to the chosen
     issuer, oidc_client_id to the separate OpenBao client ID, and
@@ -224,127 +181,18 @@ proposed-design:
     add privileges. Mount discovery uses OpenBao's UI endpoint behavior based
     on the granted KV paths rather than a direct grant on internal/ui/mounts.
   client-secret-handling: >-
-    The administrator registers a distinct confidential OIDC client for
-    OpenBao and pipes its secret through stdin. The CLI accepts no literal
-    secret flag, environment value, YAML secret field, or interactive echo.
-    Input is bounded and validated by the existing single-line secret-input
-    rules. The value lives only in process memory for the configuration request
-    and is sent over the configured authenticated TLS connection to OpenBao.
-    Wyrwood never writes it to disk, SQLite, config, an event, output, or logs;
-    it never logs request/response bodies, raw upstream errors, or HTTP traces.
-    OpenBao persists its OIDC client credential in its protected backend storage;
-    that storage is required for OpenBao to exchange future authorization codes.
-    Its audit configuration must keep the client-secret field HMAC protected;
-    the CLI does not weaken audit settings. Public HTTP addresses are rejected
-    for this credential-bearing provisioning flow; local loopback HTTP remains
-    available for isolated tests. Existing controller connection behavior is
-    unchanged. The source secret and token inputs remain owned by the operator.
+    The administrator registers a distinct confidential OIDC client for OpenBao and pipes its secret through stdin. The CLI accepts no literal secret flag, environment value, YAML secret field, or interactive echo. Input is bounded and validated by the existing single-line secret-input rules. The value lives only in process memory for the configuration request and is sent over the configured authenticated TLS connection to OpenBao. Wyrwood never writes it to disk, SQLite, config, an event, output, or logs; it never logs request/response bodies, raw upstream errors, or HTTP traces. OpenBao persists its OIDC client credential in its protected backend storage; that storage is required for OpenBao to exchange future authorization codes. Its audit configuration must keep the client-secret field HMAC protected; the CLI does not weaken audit settings. Public HTTP addresses are rejected for this credential-bearing provisioning flow; local loopback HTTP remains available for isolated tests. Existing controller connection behavior is unchanged. The source secret and token inputs remain owned by the operator.
   public-ui-url-and-redirects: >-
-    Add optional openbao.ui-url to controller configuration. It is the public,
-    browser-reachable cluster UI base URL, including any reverse-proxy prefix
-    and /ui/<cluster> route; for example https://vault.example/ui/openbao.
-    It is distinct from openbao.address, which can be an internal API address.
-    Parse with net/url, normalize one trailing slash, and require an absolute
-    HTTPS URL without userinfo, query, or fragment; loopback HTTP is available
-    for local tests. Preserve the configured path prefix. Configure requires
-    this value. There is no guessed cluster name or internal-address fallback.
-    The exact provider registration and role allowed_redirect_uris entry is
-    <ui-url>/auth/admin-oidc/oidc/callback. For the example it is
-    https://vault.example/ui/openbao/auth/admin-oidc/oidc/callback.
-    namespace_in_state=true keeps the namespace out of the callback URI; the
-    UI namespace query parameter belongs only on the navigation link. Register
-    this URI exactly at the provider. No localhost bao-login callback, direct
-    API callback, wildcard callback, or controller /auth/callback is included
-    in this separate client registration. The deployed OpenBao UI route is
-    supplied explicitly because its cluster segment is deployment-specific.
+    Add optional openbao.ui-url to controller configuration. It is the public, browser-reachable cluster UI base URL, including any reverse-proxy prefix and /ui/<cluster> route; for example https://vault.example/ui/openbao. It is distinct from openbao.address, which can be an internal API address. Parse with net/url, normalize one trailing slash, and require an absolute HTTPS URL without userinfo, query, or fragment; loopback HTTP is available for local tests. Preserve the configured path prefix. Configure requires this value. There is no guessed cluster name or internal-address fallback. The exact provider registration and role allowed_redirect_uris entry is <ui-url>/auth/admin-oidc/oidc/callback. For the example it is https://vault.example/ui/openbao/auth/admin-oidc/oidc/callback. namespace_in_state=true keeps the namespace out of the callback URI; the UI namespace query parameter belongs only on the navigation link. Register this URI exactly at the provider. No localhost bao-login callback, direct API callback, wildcard callback, or controller /auth/callback is included in this separate client registration. The deployed OpenBao UI route is supplied explicitly because its cluster segment is deployment-specific.
   ui-links: >-
-    The server computes one OpenBaoURL layout field by appending /secrets to
-    openbao.ui-url and setting namespace to the full openbao.namespace through
-    url.Values. For the example namespace wyrwood the result is
-    https://vault.example/ui/openbao/secrets?namespace=wyrwood. Nested namespaces
-    are query-encoded as one value. This opens the secret-engine list in the
-    selected namespace; OpenBao presents its sign-in page when needed. An
-    existing browser OpenBao session retains its own authority; the link does
-    not switch roles or impersonate the Wyrwood operator. Empty ui-url omits
-    both links; setting it requires a non-root namespace. Every authenticated
-    Wyrwood operator can see the links; OpenBao independently checks admission.
-    The sidebar adds one OpenBao UI anchor alongside the existing OpenBao keys
-    destination. The policy editor adds the same anchor beside the OpenBao
-    policy heading, on both new and saved policies, without form submission or
-    editor restructuring. Both use target=_blank and rel=noopener noreferrer.
-    They share a small link component and server URL, contain no token or
-    secret path, and send no Wyrwood cookie to OpenBao. The sidebar account area
-    keeps its own component boundary; editor improvements can retain the anchor.
+    The server computes one OpenBaoURL layout field by appending /secrets to openbao.ui-url and setting namespace to the full openbao.namespace through url.Values. For the example namespace wyrwood the result is https://vault.example/ui/openbao/secrets?namespace=wyrwood. Nested namespaces are query-encoded as one value. This opens the secret-engine list in the selected namespace; OpenBao presents its sign-in page when needed. An existing browser OpenBao session retains its own authority; the link does not switch roles or impersonate the Wyrwood operator. Empty ui-url omits both links; setting it requires a non-root namespace. Every authenticated Wyrwood operator can see the links; OpenBao independently checks admission. The sidebar adds one OpenBao UI anchor alongside the existing OpenBao keys destination. The policy editor adds the same anchor beside the OpenBao policy heading, on both new and saved policies, without form submission or editor restructuring. Both use target=_blank and rel=noopener noreferrer. They share a small link component and server URL, contain no token or secret path, and send no Wyrwood cookie to OpenBao. The sidebar account area keeps its own component boundary; editor improvements can retain the anchor.
   controller-sign-in-and-authority: >-
-    Controller OIDC retains its own client ID, mounted client-secret file,
-    allowed-groups, session TTL, and /auth/callback. The two clients can use the
-    same issuer but have separate audiences and redirect registrations. A
-    Wyrwood operator need not belong to wyrwood_admins; membership in
-    wyrwood_admins does not grant controller admission unless its allowed-groups
-    independently admits that account. Provider SSO can reuse authentication;
-    neither application reuses the other's token or session. Each sign-out
-    revokes only its own application session. Group removal stops subsequent
-    OpenBao logins; issued tokens live until revoked or their explicit maximum
-    lifetime, including renewals. The controller's ability to write arbitrary
-    HCL into wyrwood-* policies remains namespace-administrative in effect.
-    The policy bounds the direct OpenBao role grant, not the existing authority
-    of a person who is also a Wyrwood operator. The controller AppRole policy
-    receives no sys/auth/* or auth/admin-oidc/* grant, and no startup bootstrap.
+    Controller OIDC retains its own client ID, mounted client-secret file, allowed-groups, session TTL, and /auth/callback. The two clients can use the same issuer but have separate audiences and redirect registrations. A Wyrwood operator need not belong to wyrwood_admins; membership in wyrwood_admins does not grant controller admission unless its allowed-groups independently admits that account. Provider SSO can reuse authentication; neither application reuses the other's token or session. Each sign-out revokes only its own application session. Group removal stops subsequent OpenBao logins; issued tokens live until revoked or their explicit maximum lifetime, including renewals. The controller's ability to write arbitrary HCL into wyrwood-* policies remains namespace-administrative in effect. The policy bounds the direct OpenBao role grant, not the existing authority of a person who is also a Wyrwood operator. The controller AppRole policy receives no sys/auth/* or auth/admin-oidc/* grant, and no startup bootstrap.
   teardown: >-
-    Remove runs with the same separate provisioning identity and verifies
-    ownership before writes. It disables only auth/admin-oidc via
-    DELETE sys/auth/admin-oidc and waits for successful completion before
-    deleting sys/policies/acl/namespace-admin. Disabling the dedicated auth
-    mount removes its role and config, including OpenBao's copy of the client
-    secret, and revokes tokens and leases issued through it. Deleting only the
-    role is insufficient for issued sessions. An absent owned resource is an
-    idempotent success; a conflicting resource is reported and left intact.
-    No namespace, KV secret, secret mount, controller policy, controller
-    AppRole, binding AppRole, or wyrwood-* policy is removed. The administrator
-    removes or rotates the separate provider client, revokes the provisioning
-    token, and removes ui-url from controller configuration to hide the links.
-    Wyrwood does not administer the external identity provider. OpenBao entity
-    aliases left by logins do not grant access after mount removal; any identity
-    cleanup uses the site's process and has no extra CLI permission. Other
-    independent credentials from other auth methods require the site's own
-    audit and revocation process. Removing ui-url or signing out of Wyrwood
-    alone never revokes OpenBao access.
+    Remove runs with the same separate provisioning identity and verifies ownership before writes. It disables only auth/admin-oidc via DELETE sys/auth/admin-oidc and waits for successful completion before deleting sys/policies/acl/namespace-admin. Disabling the dedicated auth mount removes its role and config, including OpenBao's copy of the client secret, and revokes tokens and leases issued through it. Deleting only the role is insufficient for issued sessions. An absent owned resource is an idempotent success; a conflicting resource is reported and left intact. No namespace, KV secret, secret mount, controller policy, controller AppRole, binding AppRole, or wyrwood-* policy is removed. The administrator removes or rotates the separate provider client, revokes the provisioning token, and removes ui-url from controller configuration to hide the links. Wyrwood does not administer the external identity provider. OpenBao entity aliases left by logins do not grant access after mount removal; any identity cleanup uses the site's process and has no extra CLI permission. Other independent credentials from other auth methods require the site's own audit and revocation process. Removing ui-url or signing out of Wyrwood alone never revokes OpenBao access.
   compatibility: >-
-    This is an additive CLI, optional configuration field, and pair of links.
-    Existing configurations and controller sign-in keep their behavior; absent
-    ui-url leaves the interface as configured. No database migration, credential
-    migration, new dependency, or frontend package is needed. Configuration,
-    command-line-interface, web-interface, and operations documentation describe
-    the additive configuration field, commands, and anchors for namespace admin access.
+    This is an additive CLI, optional configuration field, and pair of links. Existing configurations and controller sign-in keep their behavior; absent ui-url leaves the interface as configured. No database migration, credential migration, new dependency, or frontend package is needed. Configuration, command-line-interface, web-interface, and operations documentation describe the additive configuration field, commands, and anchors for namespace admin access.
   verification: >-
-    Implementation validation uses isolated OpenBao and the existing OIDC test
-    provider. Prove setup with the documented provisioning ACL, denial of setup
-    by the unchanged controller token, and failure outside the target namespace.
-    Exercise allowed, missing, malformed, wrong-case, and unrelated groups,
-    wrong issuer and audience, and mismatched callback. Assert token policies,
-    empty identity policies, no default policy, renewals bounded by the explicit
-    maximum, and no child-token creation. For each selected KV v2 mount,
-    create, read, update, list, soft-delete, undelete, and destroy generic test
-    secrets; deny other mounts, mount changes, policy writes (including the
-    controller and wyrwood-* policies), controller and binding AppRoles, auth
-    config, and parent/sibling/root access. Verify
-    refusal of conflicting resources, safe reruns, partial-stage failures,
-    reconfiguration, teardown preserving secrets and workload authentication,
-    and denial of issued OIDC tokens after mount removal. Sentinel credentials
-    in input and hostile upstream error responses must never occur in output,
-    logs, persisted Wyrwood state, or page data. Check URL construction for an
-    internal API address, a different public UI host, path prefix, port, trailing
-    slash, nested namespace, invalid URLs, and absent ui-url. Browser validation
-    follows both links through OpenBao login to the selected namespace while
-    preserving an unsaved policy form and independent controller admission.
+    Implementation validation uses isolated OpenBao and the existing OIDC test provider. Prove setup with the documented provisioning ACL, denial of setup by the unchanged controller token, and failure outside the target namespace. Exercise allowed, missing, malformed, wrong-case, and unrelated groups, wrong issuer and audience, and mismatched callback. Assert token policies, empty identity policies, no default policy, renewals bounded by the explicit maximum, and no child-token creation. For each selected KV v2 mount, create, read, update, list, soft-delete, undelete, and destroy generic test secrets; deny other mounts, mount changes, policy writes (including the controller and wyrwood-* policies), controller and binding AppRoles, auth config, and parent/sibling/root access. Verify refusal of conflicting resources, safe reruns, partial-stage failures, reconfiguration, teardown preserving secrets and workload authentication, and denial of issued OIDC tokens after mount removal. Sentinel credentials in input and hostile upstream error responses must never occur in output, logs, persisted Wyrwood state, or page data. Check URL construction for an internal API address, a different public UI host, path prefix, port, trailing slash, nested namespace, invalid URLs, and absent ui-url. Browser validation follows both links through OpenBao login to the selected namespace while preserving an unsaved policy form and independent controller admission.
   protocol-references: >-
-    OpenBao's OIDC role and configuration contract is
-    https://openbao.org/docs/api/auth/jwt/ and its redirect guidance is
-    https://openbao.org/docs/auth/jwt/#redirect-uris. Auth enable/disable and
-    visibility are specified at https://openbao.org/docs/api/system/auth/.
-    Auth-mount token revocation is specified at
-    https://openbao.org/docs/commands/auth/disable/. UI mount discovery is specified at
-    https://openbao.org/docs/api/system/internal-ui-mounts/.
-    Deployment-specific cluster routes and the namespace query key are defined
-    in https://github.com/openbao/openbao/blob/v2.7.1/ui/app/router.js and
-    https://github.com/openbao/openbao/blob/v2.7.1/ui/app/controllers/vault/cluster.js.
+    OpenBao's OIDC role and configuration contract is https://openbao.org/docs/api/auth/jwt/ and its redirect guidance is https://openbao.org/docs/auth/jwt/#redirect-uris. Auth enable/disable and visibility are specified at https://openbao.org/docs/api/system/auth/. Auth-mount token revocation is specified at https://openbao.org/docs/commands/auth/disable/. UI mount discovery is specified at https://openbao.org/docs/api/system/internal-ui-mounts/. Deployment-specific cluster routes and the namespace query key are defined in https://github.com/openbao/openbao/blob/v2.7.1/ui/app/router.js and https://github.com/openbao/openbao/blob/v2.7.1/ui/app/controllers/vault/cluster.js.

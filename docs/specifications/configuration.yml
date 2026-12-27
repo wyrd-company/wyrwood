@@ -6,70 +6,16 @@ format: json-schema
 description: >-
   Wyrwood has two configuration documents, both strict YAML bounded to 1 MiB.
 
-  The agent reads `/etc/wyrwood/agent.yml`, defined by
-  `configuration.agent.schema.json`. It records the controller URL,
-  the upstream engine socket path, the filtered engine.proxy-socket path,
-  whether recreate enforcement is allowed on this
-  host, the consumer directory root, and timeouts for engine, controller,
-  and OpenBao operations. The agent key pair, accepted controller host-key
-  fingerprint, cached policy, and events live under `/var/lib/wyrwood` and
-  are not part of the configuration document. Defaults: engine socket
-  `/var/run/docker.sock`, filtered socket `/run/wyrwood-engine/engine.sock`,
-  recreate not allowed, consumer root
-  `/run/wyrwood/containers`.
+  The agent reads `/etc/wyrwood/agent.yml`, defined by `configuration.agent.schema.json`. It records the controller URL, the upstream engine socket path, the filtered engine.proxy-socket path, whether recreate enforcement is allowed on this host, the consumer directory root, and timeouts for engine, controller, and OpenBao operations. The agent key pair, accepted controller host-key fingerprint, cached policy, and events live under `/var/lib/wyrwood` and are not part of the configuration document. Defaults: engine socket `/var/run/docker.sock`, filtered socket `/run/wyrwood-engine/engine.sock`, recreate not allowed, consumer root `/run/wyrwood/containers`.
 
-  The controller reads `/etc/wyrwood/controller.yml`, defined by
-  `configuration.controller.schema.json`. It records the HTTP listen
-  address, the SSH listen address, the state directory, the OpenBao address,
-  CA file, namespace, AppRole mount, role identifier, and the file that holds
-  the secret identifier, and the Transit and SSH-engine mount names the
-  controller manages. Optional `openbao.secret-mounts` is an empty-by-default
-  catalog of objects with a unique plain mount `path` (no slashes) and a
-  `type` of `kv-v2` or `other`. Paths use letters, digits, dot, dash, and
-  underscore, with neither a single dot nor double dots. OpenBao reserves
-  `sys`, `auth`, `identity`, `cubbyhole`, and `audit`; these cannot be secret
-  mount paths. The catalog supports
-  advisory policy checks and editor path pickers without provisioning engines
-  or changing permissions. The Go parser enforces uniqueness by path even
-  when entries have different types. Optional `openbao.ui-url` names the public cluster UI
-  base, independent of the API address, including its `/ui/<cluster>` route
-  and any proxy prefix. It is HTTPS (loopback HTTP supports local tests),
-  without userinfo, query, fragment, percent escapes, or empty/dot path
-  segments. A configured UI URL requires a canonical non-root namespace.
-  An absent or empty value hides the namespace UI links. The secret identifier
-  is read from the named file at
-  startup and never from an environment variable or the document itself.
+  The controller reads `/etc/wyrwood/controller.yml`, defined by `configuration.controller.schema.json`. It records the HTTP listen address, the SSH listen address, the state directory, the OpenBao address, CA file, namespace, AppRole mount, role identifier, and the file that holds the secret identifier, and the Transit and SSH-engine mount names the controller manages. Optional `openbao.secret-mounts` is an empty-by-default catalog of objects with a unique plain mount `path` (no slashes) and a `type` of `kv-v2` or `other`. Paths use letters, digits, dot, dash, and underscore, with neither a single dot nor double dots. OpenBao reserves `sys`, `auth`, `identity`, `cubbyhole`, and `audit`; these cannot be secret mount paths. The catalog supports advisory policy checks and editor path pickers without provisioning engines or changing permissions. The Go parser enforces uniqueness by path even when entries have different types. Optional `openbao.ui-url` names the public cluster UI base, independent of the API address, including its `/ui/<cluster>` route and any proxy prefix. It is HTTPS (loopback HTTP supports local tests), without userinfo, query, fragment, percent escapes, or empty/dot path segments. A configured UI URL requires a canonical non-root namespace. An absent or empty value hides the namespace UI links. The secret identifier is read from the named file at startup and never from an environment variable or the document itself.
 
-  The controller document also records operator sign-in under `oidc`: the
-  issuer URL, the client identifier, the file that holds the client secret,
-  the public redirect URL ending in `/auth/callback`, the name of the groups
-  claim, the allowed groups, and the provider name shown on the sign-in
-  button. `oidc` is required and `allowed-groups` must name at least one
-  group. The client secret follows the same rule as the AppRole secret
-  identifier. `http.session-ttl` bounds an operator session. Defaults: groups
-  claim `groups`, session time-to-live 12 hours.
+  The controller document also records operator sign-in under `oidc`: the issuer URL, the client identifier, the file that holds the client secret, the public redirect URL ending in `/auth/callback`, the name of the groups claim, the allowed groups, and the provider name shown on the sign-in button. `oidc` is required and `allowed-groups` must name at least one group. The client secret follows the same rule as the AppRole secret identifier. `http.session-ttl` bounds an operator session. Defaults: groups claim `groups`, session time-to-live 12 hours.
 
-  Controller local agent execution is opt-in under `local-agent.enabled`,
-  default false. When enabled, controller serve runs the shared agent runtime
-  with `/etc/wyrwood/agent.yml`, `/var/lib/wyrwood` state, and `/run/wyrwood`
-  runtime files. It requires the same service account and filtering Engine
-  proxy as a standalone agent. Enrollment pins this controller's reachable SSH
-  URL and key through agent login; operator approval remains required.
+  Controller local agent execution is opt-in under `local-agent.enabled`, default false. When enabled, controller serve runs the shared agent runtime with `/etc/wyrwood/agent.yml`, `/var/lib/wyrwood` state, and `/run/wyrwood` runtime files. It requires the same service account and filtering Engine proxy as a standalone agent. Enrollment pins this controller's reachable SSH URL and key through agent login; operator approval remains required.
 
-  Controller release checks are opt-in under `update-checks.enabled`, which
-  defaults to false. An enabled controller checks the public GitHub latest
-  release redirect at startup, then waits `update-checks.interval` after each
-  attempt, default 24 hours. `update-checks.timeout` bounds each complete HTTP
-  check, default 10 seconds. Both intentionally accept any positive duration
-  representable by Go, with no additional interval floor or timeout ceiling. Checks run in
-  the background and do not block readiness, agents, or page requests.
+  Controller release checks are opt-in under `update-checks.enabled`, which defaults to false. An enabled controller checks the public GitHub latest release redirect at startup, then waits `update-checks.interval` after each attempt, default 24 hours. `update-checks.timeout` bounds each complete HTTP check, default 10 seconds. Both intentionally accept any positive duration representable by Go, with no additional interval floor or timeout ceiling. Checks run in the background and do not block readiness, agents, or page requests.
 
-  Agent timeouts use Go duration syntax between 100 milliseconds and 30 seconds,
-  except the OpenBao sign timeout, which allows up to 2 minutes. The session
-  time-to-live uses the same syntax between 15 minutes and 24 hours.
+  Agent timeouts use Go duration syntax between 100 milliseconds and 30 seconds, except the OpenBao sign timeout, which allows up to 2 minutes. The session time-to-live uses the same syntax between 15 minutes and 24 hours.
 validation-criteria: >-
-  A document conforms when it validates against its JSON Schema asset and the
-  Go parser accepts it with unknown fields rejected. Tests cover defaults,
-  bounds, path canonicalization, rejection of inline secrets, and rejection
-  of an `oidc` section without allowed groups or with a redirect URL that is
-  not absolute.
+  A document conforms when it validates against its JSON Schema asset and the Go parser accepts it with unknown fields rejected. Tests cover defaults, bounds, path canonicalization, rejection of inline secrets, and rejection of an `oidc` section without allowed groups or with a redirect URL that is not absolute.

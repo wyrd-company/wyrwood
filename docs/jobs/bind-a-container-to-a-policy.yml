@@ -2,8 +2,7 @@ $schema: https://refinery.systems/ontology/job-to-be-done
 relationships:
   articulates: wyrwood
 description: >-
-  When a new container appears on any host, decide what it may access from one
-  place, and know whether the container is actually set up to receive it.
+  When a new container appears on any host, decide what it may access from one place, and know whether the container is actually set up to receive it.
 job-map:
   define: Decide which secrets and keys a class of container needs and how it must be mounted.
   locate: See the container reported by its host's agent with the keys it offers, or name its key and directory before it exists.
@@ -17,20 +16,16 @@ outcomes:
   - "1":
       importance: 1
       statement: >-
-        A binding survives container rebuilds that preserve the container's
-        identity labels or name.
+        A binding survives container rebuilds that preserve the container's identity labels or name.
   - "2":
       importance: 2
       statement: >-
-        A container that does not conform to its contract is visibly reported
-        as non-conforming rather than silently served nothing.
+        A container that does not conform to its contract is visibly reported as non-conforming rather than silently served nothing.
   - "3":
       importance: 3
       statement: >-
-        When the policy opts in, binding a container applies the contract
-        without the operator editing the container's definition.
+        When the policy opts in, binding a container applies the contract without the operator editing the container's definition.
   - "4":
       importance: 4
       statement: >-
-        The controller shows every host, every container, and every binding,
-        and nothing else can create a binding.
+        The controller shows every host, every container, and every binding, and nothing else can create a binding.

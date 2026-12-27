@@ -26,7 +26,7 @@ tasks:
     run: once
     desc: Build the React interface for embedding in the Go binary
     dir: internal/web/frontend
-    deps: [ frontend:install ]
+    deps: [frontend:install]
     sources:
       - src/**/*
       - public/**/*
@@ -44,21 +44,21 @@ tasks:
   frontend:check:
     desc: Type-check, format-check, and test the React interface
     dir: internal/web/frontend
-    deps: [ frontend:install ]
+    deps: [frontend:install]
     cmds:
       - corepack pnpm run check
 
   frontend:test:build:
     desc: Build the React renderer used by the Go workflow tests
     dir: internal/web/frontend
-    deps: [ frontend:install ]
+    deps: [frontend:install]
     cmds:
       - corepack pnpm run build:test
 
   frontend:test:
     desc: Test the React interface
     dir: internal/web/frontend
-    deps: [ frontend:install ]
+    deps: [frontend:install]
     cmds:
       - corepack pnpm run test
 
@@ -74,13 +74,13 @@ tasks:
 
   test:
     desc: Run the Go and React test suites
-    deps: [ frontend:build, frontend:test:build, frontend:test ]
+    deps: [frontend:build, frontend:test:build, frontend:test]
     cmds:
       - go test ./...
 
   test:ci:
     desc: Run uncached tests and reject missing integration prerequisites
-    deps: [ frontend:build, frontend:test:build, frontend:test ]
+    deps: [frontend:build, frontend:test:build, frontend:test]
     cmds:
       - bash scripts/test-ci.sh
 
@@ -113,17 +113,15 @@ tasks:
 
   test:integration:linux:
     desc: >-
-      Run the real Linux integration gate as root with Docker Engine, bao,
-      the devcontainer CLI, and sshd (WYRWOOD_GATE_IMAGE overrides the image)
-    deps: [ frontend:build ]
+      Run the real Linux integration gate as root with Docker Engine, bao, the devcontainer CLI, and sshd (WYRWOOD_GATE_IMAGE overrides the image)
+    deps: [frontend:build]
     cmds:
       - go test -count=1 -tags=integration ./internal/integration
 
   test:integration:boot:
     desc: >-
-      Run the boot gate as root on a disposable host: it restarts Docker Engine
-      with systemctl and stops every container on the host
-    deps: [ frontend:build ]
+      Run the boot gate as root on a disposable host: it restarts Docker Engine with systemctl and stops every container on the host
+    deps: [frontend:build]
     env:
       WYRWOOD_GATE_RESTART_ENGINE: "1"
     cmds:
@@ -131,7 +129,7 @@ tasks:
 
   vet:
     desc: Run Go static analysis
-    deps: [ frontend:build ]
+    deps: [frontend:build]
     cmds:
       - go vet ./...
 
@@ -145,8 +143,7 @@ tasks:
 
   demo:
     desc: >-
-      Record docs/user/assets/demo.gif and the web interface screenshots
-      (needs Docker Engine, sudo, agent-browser, vhs, ffmpeg, and gifsicle)
+      Record docs/user/assets/demo.gif and the web interface screenshots (needs Docker Engine, sudo, agent-browser, vhs, ffmpeg, and gifsicle)
     cmds:
       - docs/demo/record.sh
 
@@ -181,8 +178,7 @@ tasks:
 
   docs:publisher:
     desc: >-
-      Check docs/user/docs.yml with the wyrd.foo publisher pinned in
-      publish-docs.yml (needs network, Node.js, and Corepack)
+      Check docs/user/docs.yml with the wyrd.foo publisher pinned in publish-docs.yml (needs network, Node.js, and Corepack)
     cmds:
       - python3 scripts/check-docs-publisher.py
 
@@ -193,7 +189,7 @@ tasks:
 
   build:
     desc: Build the Wyrwood executable
-    deps: [ frontend:build ]
+    deps: [frontend:build]
     cmds:
       - go build ./cmd/wyrwood
 
@@ -227,31 +223,18 @@ tasks:
       - release:ci
     cmds:
       - >-
-          RELEASE_VERSION="{{.RELEASE_VERSION}}"
-          go run github.com/goreleaser/goreleaser/v2@v2.20.6
-          release --snapshot --clean
+          RELEASE_VERSION="{{.RELEASE_VERSION}}" go run github.com/goreleaser/goreleaser/v2@v2.20.6 release --snapshot --clean
       - >-
-          scripts/create-release-manifest.py
-          --artifacts-dir dist
-          --version "{{.RELEASE_VERSION}}"
-          --commit "{{.RELEASE_COMMIT}}"
-          --output dist/release-manifest.json
+          scripts/create-release-manifest.py --artifacts-dir dist --version "{{.RELEASE_VERSION}}" --commit "{{.RELEASE_COMMIT}}" --output dist/release-manifest.json
       - >-
-          scripts/validate-publisher-contract.sh
-          "{{.PUBLISHER_ROOT}}"
-          "{{.PUBLISHER_COMMIT}}"
-          dist/release-manifest.json
-          dist
-          dist/publisher-contract
+          scripts/validate-publisher-contract.sh "{{.PUBLISHER_ROOT}}" "{{.PUBLISHER_COMMIT}}" dist/release-manifest.json dist dist/publisher-contract
 
   release:snapshot:
     desc: Build local release artifacts without publishing
-    deps: [ frontend:build ]
+    deps: [frontend:build]
     cmds:
       - >-
-          RELEASE_VERSION="${RELEASE_VERSION:-0.0.0}"
-          go run github.com/goreleaser/goreleaser/v2@v2.20.6
-          release --snapshot --clean
+          RELEASE_VERSION="${RELEASE_VERSION:-0.0.0}" go run github.com/goreleaser/goreleaser/v2@v2.20.6 release --snapshot --clean
 
   workflows:check:
     desc: Validate GitHub Actions workflows
@@ -259,8 +242,7 @@ tasks:
       # GitHub accepts concurrency.queue on the intentional-release workflows,
       # which actionlint 1.7.12 does not recognize (rhysd/actionlint#654).
       - >-
-          actionlint
-          -ignore 'unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"'
+          actionlint -ignore 'unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"'
 
   check:
     desc: Run all repository checks

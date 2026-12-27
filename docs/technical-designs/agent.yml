@@ -12,15 +12,10 @@ relationships:
     - ssh-agent-endpoint
     - engine-proxy
 objective: >-
-  On a Linux host running Docker Engine, observe every container, obtain each
-  bound container's OpenBao credential from the controller, enforce the
-  container's contract, and publish that container's sockets in a directory
-  that survives socket replacement, while holding no secret on disk and
-  remaining diagnosable without retaining privileged information.
+  On a Linux host running Docker Engine, observe every container, obtain each bound container's OpenBao credential from the controller, enforce the container's contract, and publish that container's sockets in a directory that survives socket replacement, while holding no secret on disk and remaining diagnosable without retaining privileged information.
 background:
   current-design: >-
-    One unprivileged daemon per logged-in user proxies that user's SSH agent to
-    per-consumer sockets configured by hand in a local YAML file.
+    One unprivileged daemon per logged-in user proxies that user's SSH agent to per-consumer sockets configured by hand in a local YAML file.
   problems:
     - Nothing on the host knows which containers exist or when they appear.
     - Consumer sockets must be configured before a container is created.
@@ -28,194 +23,41 @@ background:
     - The only secret the daemon could mediate was a host SSH agent.
 design-challenges:
   engine-observation: >-
-    The engine event stream can be missed across agent restarts. The agent
-    must reconcile the full container list on start and on reconnect, and
-    treat events as hints to reconcile rather than as the source of truth.
+    The engine event stream can be missed across agent restarts. The agent must reconcile the full container list on start and on reconnect, and treat events as hints to reconcile rather than as the source of truth.
   credential-lifetime: >-
-    Each bound container has an AppRole token that expires. The agent must
-    log in, apply the assignment's renewal setting, request replacement credentials, and
-    revoke the token when the container goes, without ever writing the token
-    to disk.
+    Each bound container has an AppRole token that expires. The agent must log in, apply the assignment's renewal setting, request replacement credentials, and revoke the token when the container goes, without ever writing the token to disk.
   controller-absence: >-
-    The controller may be unreachable. Existing tokens keep working until
-    expiry, cached policy keeps contracts enforceable, and new containers that
-    are already bound can still be served if a cached credential is valid.
-    New bindings wait.
+    The controller may be unreachable. Existing tokens keep working until expiry, cached policy keeps contracts enforceable, and new containers that are already bound can still be served if a cached credential is valid. New bindings wait.
   socket-replacement: >-
-    A bind-mounted socket file pins its inode. Containers mount the consumer
-    directory, so the agent replaces sockets inside the directory and never
-    the directory itself.
+    A bind-mounted socket file pins its inode. Containers mount the consumer directory, so the agent replaces sockets inside the directory and never the directory itself.
   engine-write-boundary: >-
-    The agent reaches Docker through the separate engine-proxy service. The
-    proxy reads the host allow-recreate permission from root-controlled
-    configuration and denies stop, remove, and create when it is false. Enabling recreate
-    grants arbitrary create authority, including possible host takeover if
-    the agent is compromised. The engine-proxy design defines the exact
-    method/path allow-list and process permissions.
+    The agent reaches Docker through the separate engine-proxy service. The proxy reads the host allow-recreate permission from root-controlled configuration and denies stop, remove, and create when it is false. Enabling recreate grants arbitrary create authority, including possible host takeover if the agent is compromised. The engine-proxy design defines the exact method/path allow-list and process permissions.
 proposed-design:
   high-level-overview: >-
-    The agent is the same Go executable as the controller, run in agent mode as
-    a systemd system service under a dedicated `wyrwood` user without
-    direct Engine access. It connects to
-    the filtered Engine socket, keeps an SSH session
-    to the controller, and for every bound container maintains one OpenBao
-    token in memory and one consumer directory under `/run/wyrwood/containers/`
-    holding a vault socket and an ssh-agent socket. A local owner-only control
-    socket serves the command line for login, status, containers, and events.
+    The agent is the same Go executable as the controller, run in agent mode as a systemd system service under a dedicated `wyrwood` user without direct Engine access. It connects to the filtered Engine socket, keeps an SSH session to the controller, and for every bound container maintains one OpenBao token in memory and one consumer directory under `/run/wyrwood/containers/` holding a vault socket and an ssh-agent socket. A local owner-only control socket serves the command line for login, status, containers, and events.
   configuration-and-identity: >-
-    Configuration is `/etc/wyrwood/agent.yml`: controller URL, upstream and
-    filtered Engine socket paths, whether
-    recreate is allowed on this host, and timeouts. The agent key
-    pair is generated by `wyrwood agent login` into `/var/lib/wyrwood/agent_key`
-    with owner-only mode; the controller host key fingerprint accepted during
-    login is stored beside it. The SSH username is the hostname. Login prints
-    the public key fingerprint, connects, displays the controller's host-key
-    fingerprint for acceptance, and reports whether the controller has
-    approved the key. Nothing else is stored durably except cached policy,
-    operational events, and the journal of each recreate in progress.
+    Configuration is `/etc/wyrwood/agent.yml`: controller URL, upstream and filtered Engine socket paths, whether recreate is allowed on this host, and timeouts. The agent key pair is generated by `wyrwood agent login` into `/var/lib/wyrwood/agent_key` with owner-only mode; the controller host key fingerprint accepted during login is stored beside it. The SSH username is the hostname. Login prints the public key fingerprint, connects, displays the controller's host-key fingerprint for acceptance, and reports whether the controller has approved the key. Nothing else is stored durably except cached policy, operational events, and the journal of each recreate in progress.
   engine-observation: >-
-    On start the agent lists all containers, then subscribes to engine events
-    for create, start, die, destroy, and rename. Each event triggers a
-    reconcile of the affected container against the inspect result. The
-    inventory sent to the controller contains, per container: engine
-    identifier, name, state, image reference, candidate keys in precedence
-    order, labels the key precedence needs, and the mounts and environment
-    names the contract check needs. Environment values are never reported;
-    only names and, for contract fields, whether the value matches.
+    On start the agent lists all containers, then subscribes to engine events for create, start, die, destroy, and rename. Each event triggers a reconcile of the affected container against the inspect result. The inventory sent to the controller contains, per container: engine identifier, name, state, image reference, candidate keys in precedence order, labels the key precedence needs, and the mounts and environment names the contract check needs. Environment values are never reported; only names and, for contract fields, whether the value matches.
   controller-session: >-
-    The agent dials the controller over SSH with its key, verifies the pinned
-    host key, and opens the `wyrwood` subsystem. It sends its inventory on
-    connect, after every reconcile, and after a policy set that changes the consumer
-    directory of a reported container, and receives policy and credential
-    messages. Reconnection uses bounded exponential backoff. A received policy
-    set is written to `/var/lib/wyrwood/policy-cache.json` with owner-only
-    mode. Only the version 2 effective-assignment cache is accepted; there is
-    no v1 adapter. A restart without the controller can enforce contracts and
-    publish sockets for containers whose tokens are still valid. One reporter per
-    session sends `binding-status` for each binding in the policy set at session
-    start and when it changes, from current state: the containers the binding
-    governs now, each consumer's directory, applied group and listening sockets,
-    the token state, and the last failed login or renewal. A state change only
-    wakes the reporter, so that it needs no lock the agent or the credentials
-    manager holds.
+    The agent dials the controller over SSH with its key, verifies the pinned host key, and opens the `wyrwood` subsystem. It sends its inventory on connect, after every reconcile, and after a policy set that changes the consumer directory of a reported container, and receives policy and credential messages. Reconnection uses bounded exponential backoff. A received policy set is written to `/var/lib/wyrwood/policy-cache.json` with owner-only mode. Only the version 2 effective-assignment cache is accepted; there is no v1 adapter. A restart without the controller can enforce contracts and publish sockets for containers whose tokens are still valid. One reporter per session sends `binding-status` for each binding in the policy set at session start and when it changes, from current state: the containers the binding governs now, each consumer's directory, applied group and listening sockets, the token state, and the last failed login or renewal. A state change only wakes the reporter, so that it needs no lock the agent or the credentials manager holds.
   credential-lifecycle: >-
-    For each bound container the controller supplies an AppRole role
-    identifier, assignment identity, and a response-wrapped secret identifier.
-    A token is accepted only with exactly the assignment's selected managed
-    policy names, without default or any other policy. The agent unwraps,
-    logs in, holds the token in memory, and reports the token's accessor to
-    the controller after each login, again on each new session and each full
-    reconcile until the controller acknowledges it. When the resolved agent-token-renewal
-    setting is true, it renews at half the
-    remaining time-to-live, asking for the login time-to-live each time, and
-    requests a fresh wrapped secret identifier from the controller when
-    renewal fails, when the token's maximum lifetime caps a renewal, or when
-    the policy push says the binding changed. With renewal disabled it keeps the
-    token until its existing expiry, makes no renewal attempts, removes the
-    expired credential, and requests replacement through the existing retry
-    backoff until delivery or retirement. Without a controller, access stops
-    at expiry. Replacement stops the earlier retries; retirement cancels the
-    expiry wait and retries. Container renew-self does not extend the token.
-    A token exists only while its binding governs an observed container: the
-    agent asks for a credential at first observation and drops a credential
-    that arrives for a binding with no container. When a bound container is
-    destroyed, the agent revokes the token, and it keeps the sockets of a
-    name binding or a binding with a directory name, which the controller still
-    holds. A replacement container with
-    that name gets a fresh token, also when the agent saw no gap between the two;
-    the agent's own recreate keeps the token. Unbinding revokes the token and
-    removes the consumer sockets. Tokens are never logged, never written, and
-    never exposed through the control socket.
+    For each bound container the controller supplies an AppRole role identifier, assignment identity, and a response-wrapped secret identifier. A token is accepted only with exactly the assignment's selected managed policy names, without default or any other policy. The agent unwraps, logs in, holds the token in memory, and reports the token's accessor to the controller after each login, again on each new session and each full reconcile until the controller acknowledges it. When the resolved agent-token-renewal setting is true, it renews at half the remaining time-to-live, asking for the login time-to-live each time, and requests a fresh wrapped secret identifier from the controller when renewal fails, when the token's maximum lifetime caps a renewal, or when the policy push says the binding changed. With renewal disabled it keeps the token until its existing expiry, makes no renewal attempts, removes the expired credential, and requests replacement through the existing retry backoff until delivery or retirement. Without a controller, access stops at expiry. Replacement stops the earlier retries; retirement cancels the expiry wait and retries. Container renew-self does not extend the token. A token exists only while its binding governs an observed container: the agent asks for a credential at first observation and drops a credential that arrives for a binding with no container. When a bound container is destroyed, the agent revokes the token, and it keeps the sockets of a name binding or a binding with a directory name, which the controller still holds. A replacement container with that name gets a fresh token, also when the agent saw no gap between the two; the agent's own recreate keeps the token. Unbinding revokes the token and removes the consumer sockets. Tokens are never logged, never written, and never exposed through the control socket.
   consumer-directories: >-
-    A consumer directory is `/run/wyrwood/containers/<directory-name>/`, owned
-    by the agent user, with mode 0750 and the binding's access group, or
-    0700 without one. The sockets inside have mode 0660 or 0600 to match.
-    The directory name is the governing binding's directory name when it has
-    one, and otherwise the container name. A name key's value, and a binding's
-    directory name, give it before a container exists. The directory is created
-    when a bound container is first observed, or when a name binding or a
-    binding with a directory name reaches the agent, which can be before its
-    container exists. A binding's directory name belongs to it alone: a
-    container of another binding with that name gets no directory there. This
-    holds after an agent restart, from the policy cache, and when the engine is
-    unavailable at that restart. The sockets of such a binding with no container
-    answer that the agent holds no token. Empty
-    agent-owned directories remain after retirement so a manual replacement
-    can mount the same directory without Docker creating a root-owned source.
-    Listeners close and sockets are removed when the binding is withdrawn.
-    Directories with a foreign owner are rejected. Socket
-    replacement unlinks and rebinds inside the directory through a pinned
-    directory handle so a rename of the directory path cannot redirect
-    cleanup. A container that is bound but non-conforming receives a
-    directory and sockets anyway; conformance is reported, and the sockets
-    are simply unreachable until the mount exists.
+    A consumer directory is `/run/wyrwood/containers/<directory-name>/`, owned by the agent user, with mode 0750 and the binding's access group, or 0700 without one. The sockets inside have mode 0660 or 0600 to match. The directory name is the governing binding's directory name when it has one, and otherwise the container name. A name key's value, and a binding's directory name, give it before a container exists. The directory is created when a bound container is first observed, or when a name binding or a binding with a directory name reaches the agent, which can be before its container exists. A binding's directory name belongs to it alone: a container of another binding with that name gets no directory there. This holds after an agent restart, from the policy cache, and when the engine is unavailable at that restart. The sockets of such a binding with no container answer that the agent holds no token. Empty agent-owned directories remain after retirement so a manual replacement can mount the same directory without Docker creating a root-owned source. Listeners close and sockets are removed when the binding is withdrawn. Directories with a foreign owner are rejected. Socket replacement unlinks and rebinds inside the directory through a pinned directory handle so a rename of the directory path cannot redirect cleanup. A container that is bound but non-conforming receives a directory and sockets anyway; conformance is reported, and the sockets are simply unreachable until the mount exists.
   boot-recovery: >-
-    /run is empty at boot and Docker starts before the agent, so Docker's start
-    of a bound container with a bind mount fails on the missing consumer
-    directory, and Docker does not retry. After each reconcile the agent starts
-    such a container once its directory and both sockets are ready. It acts
-    only when the container is exited, is governed by a binding, has an always,
-    unless-stopped, or on-failure restart policy, mounts its consumer directory
-    as a bind source, and its inspected State.Error names that directory as
-    missing. Docker records that error only for a start the daemon makes
-    itself. A container stopped on purpose has no such error, and a failed
-    manual start records none. The agent inspects again immediately before the
-    start, and then checks the binding, the sockets, and any recreate again. It
-    leaves a container that is being recreated to the recreate.
-    A failed start records a failed container-started event and is tried
-    again at most once per reconcile interval. This works with a cached policy
-    while the controller is unavailable, and it does not need the host's
-    recreate permission. A container that uses a -v bind has no failed start,
-    because Docker creates the missing source as root. The agent rejects
-    that directory as having a foreign owner and reports the container as
-    non-conforming.
+    /run is empty at boot and Docker starts before the agent, so Docker's start of a bound container with a bind mount fails on the missing consumer directory, and Docker does not retry. After each reconcile the agent starts such a container once its directory and both sockets are ready. It acts only when the container is exited, is governed by a binding, has an always, unless-stopped, or on-failure restart policy, mounts its consumer directory as a bind source, and its inspected State.Error names that directory as missing. Docker records that error only for a start the daemon makes itself. A container stopped on purpose has no such error, and a failed manual start records none. The agent inspects again immediately before the start, and then checks the binding, the sockets, and any recreate again. It leaves a container that is being recreated to the recreate. A failed start records a failed container-started event and is tried again at most once per reconcile interval. This works with a cached policy while the controller is unavailable, and it does not need the host's recreate permission. A container that uses a -v bind has no failed start, because Docker creates the missing source as root. The agent rejects that directory as having a foreign owner and reports the container as non-conforming.
   contract-enforcement: >-
-    Contract validation and recreate follow the container-contract design. The
-    agent exposes the outcome to the controller as conforming,
-    non-conforming with the list of failed contract items, recreating, or
-    recreated.
+    Contract validation and recreate follow the container-contract design. The agent exposes the outcome to the controller as conforming, non-conforming with the list of failed contract items, recreating, or recreated.
   endpoints: >-
-    The vault socket follows the vault-socket-proxy design and the ssh-agent
-    socket follows the ssh-agent-endpoint design. Both consult the current
-    binding on every request so a policy change takes effect on the next
-    request on an open connection.
+    The vault socket follows the vault-socket-proxy design and the ssh-agent socket follows the ssh-agent-endpoint design. Both consult the current binding on every request so a policy change takes effect on the next request on an open connection.
   control-interface: >-
-    A local owner-only Unix socket at `/run/wyrwood/control.sock` serves the
-    command line. The socket is bound inside a private temporary directory,
-    set to mode 0600, and published at its runtime path without changing the
-    process umask. Peer credentials must match the agent user or root. It
-    offers status, containers, events, and the login handshake. It does not
-    offer policy editing; policy lives on the controller.
+    A local owner-only Unix socket at `/run/wyrwood/control.sock` serves the command line. The socket is bound inside a private temporary directory, set to mode 0600, and published at its runtime path without changing the process umask. Peer credentials must match the agent user or root. It offers status, containers, events, and the login handshake. It does not offer policy editing; policy lives on the controller.
   operational-events: >-
-    Bounded durable events under `/var/lib/wyrwood/events` record container
-    observed, binding received, contract outcome, recreate begun and finished,
-    login, renewal, revocation, vault request outcome with the OpenBao mount
-    category, ssh identity listing, signing by fingerprint, and certificate
-    issuance. Events contain no tokens, secret identifiers, request paths
-    beyond the mount category, payloads, signatures, environment values, or
-    raw engine or OpenBao errors.
+    Bounded durable events under `/var/lib/wyrwood/events` record container observed, binding received, contract outcome, recreate begun and finished, login, renewal, revocation, vault request outcome with the OpenBao mount category, ssh identity listing, signing by fingerprint, and certificate issuance. Events contain no tokens, secret identifiers, request paths beyond the mount category, payloads, signatures, environment values, or raw engine or OpenBao errors.
   embedded-runtime: >-
-    RunDaemon composes the host agent independently of the CLI. Shutdown closes
-    recreate admission and joins registered recreate workers before releasing
-    journals, consumer state, and the event writer lock. Standalone
-    daemon and controller local-agent mode call this entrypoint with identical
-    configuration, Engine permission checks, endpoints, and state paths. The
-    event writer lock prevents simultaneous runtimes sharing agent state.
+    RunDaemon composes the host agent independently of the CLI. Shutdown closes recreate admission and joins registered recreate workers before releasing journals, consumer state, and the event writer lock. Standalone daemon and controller local-agent mode call this entrypoint with identical configuration, Engine permission checks, endpoints, and state paths. The event writer lock prevents simultaneous runtimes sharing agent state.
   package-boundaries: >-
-    The module separates engine observation, controller session, credential
-    lifecycle, contract enforcement, consumer directories, the two endpoint
-    protocols, control transport, events, and the Linux service adapter.
-    Engine access is behind an interface so tests use a fake engine; OpenBao
-    access uses the official Go client against a dev server in tests.
+    The module separates engine observation, controller session, credential lifecycle, contract enforcement, consumer directories, the two endpoint protocols, control transport, events, and the Linux service adapter. Engine access is behind an interface so tests use a fake engine; OpenBao access uses the official Go client against a dev server in tests.
   verification: >-
-    Unit tests cover reconciliation from events and lists, key precedence,
-    token renewal and re-login timing, consumer directory modes and
-    replacement, and event redaction by construction. A Linux integration gate
-    starts a real engine container, a real OpenBao dev server, and a test
-    controller, binds a policy, and verifies the sockets appear in a running
-    container, that a policy change is observed on an open connection, that
-    the agent restarts without the controller and keeps serving, and that
-    destroying the container revokes its token. The gate for a name binding
-    before its container reads readiness at each step with no host path: waiting
-    with a prepared directory, ready for the created container by identifier,
-    waiting after removal, and ready for the replacement.
+    Unit tests cover reconciliation from events and lists, key precedence, token renewal and re-login timing, consumer directory modes and replacement, and event redaction by construction. A Linux integration gate starts a real engine container, a real OpenBao dev server, and a test controller, binds a policy, and verifies the sockets appear in a running container, that a policy change is observed on an open connection, that the agent restarts without the controller and keeps serving, and that destroying the container revokes its token. The gate for a name binding before its container reads readiness at each step with no host path: waiting with a prepared directory, ready for the created container by identifier, waiting after removal, and ready for the replacement.

@@ -11,456 +11,67 @@ relationships:
     - container-contract
     - openbao-admin-access
 objective: >-
-  Give operators one place to approve agents, see every reported container,
-  bind policies, edit policies and the OpenBao keys they name, and read
-  events, signed in through the site's OpenID Connect identity provider.
+  Give operators one place to approve agents, see every reported container, bind policies, edit policies and the OpenBao keys they name, and read events, signed in through the site's OpenID Connect identity provider.
 background:
   current-design: >-
-    The controller design names the pages of a web interface and protects it
-    with a single operator password hashed on the state volume.
+    The controller design names the pages of a web interface and protects it with a single operator password hashed on the state volume.
   problems:
     - A shared password has no second factor and cannot be revoked per person.
     - Only one person can operate the controller.
     - Events cannot say which operator approved an agent or changed a binding.
 design-challenges:
   delegated-authentication: >-
-    The controller must admit operators without storing a password, code, or
-    passkey, and must refuse an account the identity provider signs in but
-    that is not meant to operate Wyrwood.
+    The controller must admit operators without storing a password, code, or passkey, and must refuse an account the identity provider signs in but that is not meant to operate Wyrwood.
   visible-identity: >-
-    A binding attaches by a container key that may differ from the name the
-    operator sees. The interface must show which key a binding used and what a
-    container is missing, not only that something is wrong.
+    A binding attaches by a container key that may differ from the name the operator sees. The interface must show which key a binding used and what a container is missing, not only that something is wrong.
   destructive-actions: >-
-    Recreate discards a container's writable layer and unbind revokes its
-    token. Both must be deliberate and must say what they do before they run.
+    Recreate discards a container's writable layer and unbind revokes its token. Both must be deliberate and must say what they do before they run.
   availability: >-
-    The interface depends on the identity provider and OpenBao; agents do not.
-    Their outages must be reported plainly without implying that containers
-    stopped being served.
+    The interface depends on the identity provider and OpenBao; agents do not. Their outages must be reported plainly without implying that containers stopped being served.
 proposed-design:
   high-level-overview: >-
-    The controller serves an embedded React interface built with shadcn/ui
-    and Tailwind v4. Vite builds TypeScript sources with pnpm through Corepack
-    and a committed frozen lockfile. The package manifest declares the pnpm
-    version. Each existing Go page handler embeds its page data as escaped
-    JSON in the HTML shell; React renders that page. Navigation uses links,
-    and native forms submit to the existing Go handlers with the per-session
-    anti-forgery token. The sidebar, account area, and policy editor have
-    separate components. Bundled scripts load from the controller origin; no
-    inline executable script or third-party asset host is needed. The fixed
-    primary navigation is: Agents, Bindings, Policies, OpenBao keys, Operator keys,
-    Events, and Settings. The account menu at the bottom of the sidebar names the
-    signed-in operator and opens with the shadcn/ui Radix DropdownMenu
-    primitives. Its items are Security and Sign out. Security links to
-    `/security`; Sign out submits a native POST form to `/sign-out` with
-    the per-session anti-forgery token. The menu supports keyboard navigation,
-    screen-reader semantics, and focus restoration on dismissal. The sidebar
-    foot shows a Report an issue link to
-    `https://github.com/wyrd-company/wyrwood/issues/new`. It opens a new tab
-    with noopener noreferrer, its accessible name says that it opens GitHub,
-    and its URL carries no query data, so that no site value leaves through
-    it. The sign-in page has no sidebar and does not show the link. The
-    sidebar sits beside the page when the interface is at least 792 pixels
-    wide. There it stays in the viewport and scrolls independently when its
-    controls exceed the viewport height. Below 792 pixels the navigation is a
-    bar above the page that holds the brand link and one Menu control, so
-    that the page starts in the first screen. The control is a native button
-    with an aria-expanded state and an aria-controls reference to the
-    navigation panel. Pointer, Enter, and Space open and close the panel;
-    Escape closes it and returns focus to the control. Escape that closes the
-    account menu closes only that menu. The open panel pushes the page down
-    and holds, in sidebar order, each destination with its pending count,
-    the OpenBao UI link, the OpenBao status, the controller name, Report an
-    issue, and the account menu. Each page load starts with the panel
-    closed. Beside the page the control is not displayed and the panel
-    always shows. The controller binds to a configurable address
-    that defaults to loopback and sits behind a reverse proxy that terminates
-    TLS. The visual design, with every page and state described here, is the
-    Wyrwood Web UI canvas at https://claude.ai/artifact/KvNxxRNgPS9UnWJ7FpfSmy.
+    The controller serves an embedded React interface built with shadcn/ui and Tailwind v4. Vite builds TypeScript sources with pnpm through Corepack and a committed frozen lockfile. The package manifest declares the pnpm version. Each existing Go page handler embeds its page data as escaped JSON in the HTML shell; React renders that page. Navigation uses links, and native forms submit to the existing Go handlers with the per-session anti-forgery token. The sidebar, account area, and policy editor have separate components. Bundled scripts load from the controller origin; no inline executable script or third-party asset host is needed. The fixed primary navigation is: Agents, Bindings, Policies, OpenBao keys, Operator keys, Events, and Settings. The account menu at the bottom of the sidebar names the signed-in operator and opens with the shadcn/ui Radix DropdownMenu primitives. Its items are Security and Sign out. Security links to `/security`; Sign out submits a native POST form to `/sign-out` with the per-session anti-forgery token. The menu supports keyboard navigation, screen-reader semantics, and focus restoration on dismissal. The sidebar foot shows a Report an issue link to `https://github.com/wyrd-company/wyrwood/issues/new`. It opens a new tab with noopener noreferrer, its accessible name says that it opens GitHub, and its URL carries no query data, so that no site value leaves through it. The sign-in page has no sidebar and does not show the link. The sidebar sits beside the page when the interface is at least 792 pixels wide. There it stays in the viewport and scrolls independently when its controls exceed the viewport height. Below 792 pixels the navigation is a bar above the page that holds the brand link and one Menu control, so that the page starts in the first screen. The control is a native button with an aria-expanded state and an aria-controls reference to the navigation panel. Pointer, Enter, and Space open and close the panel; Escape closes it and returns focus to the control. Escape that closes the account menu closes only that menu. The open panel pushes the page down and holds, in sidebar order, each destination with its pending count, the OpenBao UI link, the OpenBao status, the controller name, Report an issue, and the account menu. Each page load starts with the panel closed. Beside the page the control is not displayed and the panel always shows. The controller binds to a configurable address that defaults to loopback and sits behind a reverse proxy that terminates TLS. The visual design, with every page and state described here, is the Wyrwood Web UI canvas at https://claude.ai/artifact/KvNxxRNgPS9UnWJ7FpfSmy.
   sign-in: >-
-    An unauthenticated request shows a sign-in page with one action, Continue
-    with the configured provider name, rather than redirecting immediately, so
-    that failures have a page to land on. The action starts the OpenID Connect
-    authorization-code flow with PKCE as a confidential client, requesting the
-    `openid`, `profile`, `email`, and `groups` scopes, with a `state` and a
-    `nonce` bound to a short-lived pre-authentication cookie. The callback at
-    `/auth/callback` exchanges the code using the client secret read from a
-    mounted file, verifies the ID token signature against the issuer's
-    published keys, and checks issuer, audience, expiry, and nonce. Discovery
-    and keys are fetched from the configured issuer and cached.
+    An unauthenticated request shows a sign-in page with one action, Continue with the configured provider name, rather than redirecting immediately, so that failures have a page to land on. The action starts the OpenID Connect authorization-code flow with PKCE as a confidential client, requesting the `openid`, `profile`, `email`, and `groups` scopes, with a `state` and a `nonce` bound to a short-lived pre-authentication cookie. The callback at `/auth/callback` exchanges the code using the client secret read from a mounted file, verifies the ID token signature against the issuer's published keys, and checks issuer, audience, expiry, and nonce. Discovery and keys are fetched from the configured issuer and cached.
   operator-admission: >-
-    An operator is an account whose groups claim contains at least one group
-    listed in the controller configuration's allowed groups. Membership is
-    checked at every sign-in and never cached beyond the session. An account
-    outside every allowed group returns to the sign-in page with a message
-    that names the signed-in account and says it is not in an allowed group.
-    A provider that cannot be reached returns to the sign-in page with a
-    message that agents keep serving containers meanwhile.
+    An operator is an account whose groups claim contains at least one group listed in the controller configuration's allowed groups. Membership is checked at every sign-in and never cached beyond the session. An account outside every allowed group returns to the sign-in page with a message that names the signed-in account and says it is not in an allowed group. A provider that cannot be reached returns to the sign-in page with a message that agents keep serving containers meanwhile.
   sessions: >-
-    A successful sign-in creates a server-side session in SQLite and sets an
-    opaque `HttpOnly`, `Secure`, `SameSite=Lax` cookie. A session lasts for the
-    configured session time-to-live and ends early on sign-out. State-changing
-    requests require a per-session anti-forgery token. The controller records
-    each operator's subject, display name, and email at sign-in so events and
-    pages can name the operator. Signing out ends the controller session only;
-    the provider session is the provider's.
+    A successful sign-in creates a server-side session in SQLite and sets an opaque `HttpOnly`, `Secure`, `SameSite=Lax` cookie. A session lasts for the configured session time-to-live and ends early on sign-out. State-changing requests require a per-session anti-forgery token. The controller records each operator's subject, display name, and email at sign-in so events and pages can name the operator. Signing out ends the controller session only; the provider session is the provider's.
   settings-page: >-
-    GET /settings uses the shared operator session gate and displays effective
-    controller configuration loaded at startup through an explicit safe field
-    projection. It shows controller listeners, state directory, session lifetime,
-    the effective local-agent enabled flag,
-    OpenBao namespace and mounts, operator sign-in settings, and update checks.
-    Credential values, AppRole RoleID, and credential-file paths are excluded.
-    Endpoint URLs show only scheme and host. The page has no configuration
-    mutation handler; operators edit YAML and restart the controller. Agent
-    host configuration is not part of this view.
+    GET /settings uses the shared operator session gate and displays effective controller configuration loaded at startup through an explicit safe field projection. It shows controller listeners, state directory, session lifetime, the effective local-agent enabled flag, OpenBao namespace and mounts, operator sign-in settings, and update checks. Credential values, AppRole RoleID, and credential-file paths are excluded. Endpoint URLs show only scheme and host. The page has no configuration mutation handler; operators edit YAML and restart the controller. Agent host configuration is not part of this view.
   security-page: >-
-    Shows the signed-in operator, the group that admitted them, the allowed
-    groups, the issuer, client identifier, redirect URI, and whether
-    discovery is reachable. Passkeys and account recovery are managed in the
-    identity provider; the page links there. It lists the operator's own
-    sessions and can end all but the current one. Allowed groups and provider
-    settings are read-only in the interface and change only in configuration.
+    Shows the signed-in operator, the group that admitted them, the allowed groups, the issuer, client identifier, redirect URI, and whether discovery is reachable. Passkeys and account recovery are managed in the identity provider; the page links there. It lists the operator's own sessions and can end all but the current one. Allowed groups and provider settings are read-only in the interface and change only in configuration.
   agents-page: >-
-    Shows the controller build version and SSH host-key fingerprint with the
-    instruction to
-    compare it with `wyrwood agent login` output. Pending keys appear first
-    with their presented hostname, key fingerprint, and first-seen time, and
-    approve and reject actions. Approved agents list session state, container
-    and binding counts, build version, binding health by category, and last
-    report time; a
-    disconnected agent says it is serving from cache. An agent that omits its
-    build version is shown as unknown with an update available. SemVer compares
-    an agent with the controller; an older agent is marked out of date.
-    The controller version panel shows whether opt-in release checks are
-    disabled, checking, unavailable, up to date, or have found an update.
-    A failed check retains the last successful release and its observation age.
-    Development versions are displayed without a release comparison.
+    Shows the controller build version and SSH host-key fingerprint with the instruction to compare it with `wyrwood agent login` output. Pending keys appear first with their presented hostname, key fingerprint, and first-seen time, and approve and reject actions. Approved agents list session state, container and binding counts, build version, binding health by category, and last report time; a disconnected agent says it is serving from cache. An agent that omits its build version is shown as unknown with an update available. SemVer compares an agent with the controller; an older agent is marked out of date. The controller version panel shows whether opt-in release checks are disabled, checking, unavailable, up to date, or have found an update. A failed check retains the last successful release and its observation age. Development versions are displayed without a release comparison.
   bindings-page: >-
-    GET /bindings lists one row per stored binding across approved agents, with
-    the observed name and image of each container that its agent reports for
-    the binding, agent, connection state, last report time, key kind and value,
-    policies, and one state: conforms, non-conforming, degraded, or not
-    reported. A binding key can select several containers, and the row shows
-    each one, so that no reported container is hidden by the row count. A
-    binding with no matching reported container keeps its row, marked Not
-    reported, with its agent and key and a link to its screen. This state is
-    not an error, and it does not remove the binding, which survives a rebuild
-    that preserves its key. Disconnected agents' rows use their last report and
-    are labelled disconnected. A failed store read answers an error page and
-    never reads as bindings being absent or not reported. The rows come from one
-    read projection, shared by every page that lists bindings. A GET form
-    filters by agent and case-insensitive text across agent, key, policies,
-    state, and each container's ID, name, image and runtime state. Operators can
-    sort by container name, agent, image, key, policies or state in either
-    direction. A filter that matches nothing says so and clears with one link.
-    The table has no detail panel and uses the full width of the page. Each
-    row's Actions column has an Edit link with an icon and visible text, whose
-    accessible name names the row's target: its container and agent, or its
-    binding key and agent when the row has several containers or none. The
-    container links stay, one per container. Both open the binding's screen and
-    retain the list's filters and sorting, and each screen links back to that
-    list. A row has no click handler of its own. Add binding opens the
-    add-binding screen with the same filters.
+    GET /bindings lists one row per stored binding across approved agents, with the observed name and image of each container that its agent reports for the binding, agent, connection state, last report time, key kind and value, policies, and one state: conforms, non-conforming, degraded, or not reported. A binding key can select several containers, and the row shows each one, so that no reported container is hidden by the row count. A binding with no matching reported container keeps its row, marked Not reported, with its agent and key and a link to its screen. This state is not an error, and it does not remove the binding, which survives a rebuild that preserves its key. Disconnected agents' rows use their last report and are labelled disconnected. A failed store read answers an error page and never reads as bindings being absent or not reported. The rows come from one read projection, shared by every page that lists bindings. A GET form filters by agent and case-insensitive text across agent, key, policies, state, and each container's ID, name, image and runtime state. Operators can sort by container name, agent, image, key, policies or state in either direction. A filter that matches nothing says so and clears with one link. The table has no detail panel and uses the full width of the page. Each row's Actions column has an Edit link with an icon and visible text, whose accessible name names the row's target: its container and agent, or its binding key and agent when the row has several containers or none. The container links stay, one per container. Both open the binding's screen and retain the list's filters and sorting, and each screen links back to that list. A row has no click handler of its own. Add binding opens the add-binding screen with the same filters.
   add-binding-screen: >-
-    GET /bindings/add lists the containers that approved agents report and that
-    have no binding, with name, image, agent, connection state, last report
-    time, offered key kinds, and runtime state. Together with the bindings list
-    this shows every container an agent reports: a container is on exactly one
-    of them. The screen has the same agent filter, a text filter across agent,
-    container ID, name, image, runtime state and offered keys, and sort by
-    container name, agent, image or runtime state. Each row's Actions column has
-    an Add binding link with an icon, visible text, and an accessible name that
-    names the container and agent. The action and the container link open the
-    bind screen and retain the filters, and the bind screen links back here.
-    Bind by typed key opens the typed-key bind screen with the same filters. A failed
-    read of an inventory or of the bindings answers an error page and never reads
-    as containers being absent or having no binding.
+    GET /bindings/add lists the containers that approved agents report and that have no binding, with name, image, agent, connection state, last report time, offered key kinds, and runtime state. Together with the bindings list this shows every container an agent reports: a container is on exactly one of them. The screen has the same agent filter, a text filter across agent, container ID, name, image, runtime state and offered keys, and sort by container name, agent, image or runtime state. Each row's Actions column has an Add binding link with an icon, visible text, and an accessible name that names the container and agent. The action and the container link open the bind screen and retain the filters, and the bind screen links back here. Bind by typed key opens the typed-key bind screen with the same filters. A failed read of an inventory or of the bindings answers an error page and never reads as containers being absent or having no binding.
   screen-tabs: >-
-    The policy and binding screens split their content into tabs that follow the
-    WAI-ARIA tabs pattern, through Radix Tabs. Every panel stays mounted, and an
-    inactive panel is hidden from sight and from the accessibility tree, so that
-    one form submits all of its fields and values survive changing tabs. The
-    actions and any problem are above the tabs. The selected tab travels in the
-    address of the form action and the screen's links as the tab query value, not
-    in a form field, and survives a refused submission and a successful save. A
-    value the screen does not have selects the first tab. A tab whose hidden
-    content needs attention says so in text in its accessible name.
+    The policy and binding screens split their content into tabs that follow the WAI-ARIA tabs pattern, through Radix Tabs. Every panel stays mounted, and an inactive panel is hidden from sight and from the accessibility tree, so that one form submits all of its fields and values survive changing tabs. The actions and any problem are above the tabs. The selected tab travels in the address of the form action and the screen's links as the tab query value, not in a form field, and survives a refused submission and a successful save. A value the screen does not have selects the first tab. A tab whose hidden content needs attention says so in text in its accessible name.
   containers-address: >-
-    GET /containers redirects permanently to GET /bindings, so that a saved link
-    keeps working. It retains filter-agent, q, sort and order. The agent query
-    value becomes filter-agent when filter-agent is absent. Other values are
-    dropped, including the container value of a former selection link. The
-    Agents page links directly to /bindings.
+    GET /containers redirects permanently to GET /bindings, so that a saved link keeps working. It retains filter-agent, q, sort and order. The agent query value becomes filter-agent when filter-agent is absent. Other values are dropped, including the container value of a former selection link. The Agents page links directly to /bindings.
   bind-screen: >-
-    GET /bindings/new?agent=<agent>&container=<id> shows one unbound reported
-    container, taking the agent from the approved agent's report. The screen
-    shows the container, Bind policies and Preview effective policy, and a live
-    summary of the selected key, policies, TTL, maximum TTL, access group, and
-    enforcement above its tabs. Key and policies offers every candidate key in
-    precedence order with the most stable one preselected and labelled, and
-    policy checkboxes. Settings has TTL, maximum TTL, access group, and
-    enforcement. Effective policy shows the preview. The screen forms one column
-    on a phone. The summary keeps what an unopened tab holds in view, and no tab
-    must be visited before binding. Recreate enforcement requires explicit
-    first-bind acknowledgement of writable-layer loss. Preview selects Effective
-    policy, uses controller composition, and shows source names/revisions,
-    combined HCL, identities, forwarding restrictions, contract, and settings. A
-    conflicting selection
-    shows an actionable error. A container that no approved agent reports gives
-    a 404 page that says so and links back to the add-binding screen. A container
-    that is already bound goes to its binding screen. A failed read of the agent,
-    its inventory or its bindings answers an error page, and never reads as the
-    container being unbound or not reported. A failed submission keeps its reason
-    on that page.
+    GET /bindings/new?agent=<agent>&container=<id> shows one unbound reported container, taking the agent from the approved agent's report. The screen shows the container, Bind policies and Preview effective policy, and a live summary of the selected key, policies, TTL, maximum TTL, access group, and enforcement above its tabs. Key and policies offers every candidate key in precedence order with the most stable one preselected and labelled, and policy checkboxes. Settings has TTL, maximum TTL, access group, and enforcement. Effective policy shows the preview. The screen forms one column on a phone. The summary keeps what an unopened tab holds in view, and no tab must be visited before binding. Recreate enforcement requires explicit first-bind acknowledgement of writable-layer loss. Preview selects Effective policy, uses controller composition, and shows source names/revisions, combined HCL, identities, forwarding restrictions, contract, and settings. A conflicting selection shows an actionable error. A container that no approved agent reports gives a 404 page that says so and links back to the add-binding screen. A container that is already bound goes to its binding screen. A failed read of the agent, its inventory or its bindings answers an error page, and never reads as the container being unbound or not reported. A failed submission keeps its reason on that page.
   typed-bind-screen: >-
-    GET /bindings/new/key binds a container that no agent needs to report. Key
-    and policies has an agent choice that lists only approved agents, a key kind
-    of devcontainer, compose, or name with its value, and a directory name field
-    when the kind is not name, with the policy checkboxes. The agent filter of
-    Add binding preselects its agent when it names an approved one; another
-    value selects none. The form posts to POST /bindings as the bind screen
-    does, with typed=yes, the agent, the key as kind:value, and the directory
-    name, so it keeps the session and anti-forgery checks and the
-    binding-created event. The controller decides the key, agent, and directory
-    name: a key that is not name, for a container the agent does not report,
-    needs a directory name, and a refused one answers 422 with this screen, the
-    entered values, and the Key and policies tab selected. The summary shows the
-    agent, key, and directory name. Settings, Effective policy, and preview are
-    the bind screen's. Each offered agent carries its live session's connection
-    and assignable groups, so the access group choice is the bind screen's for
-    the selected agent and changes with it; with no agent selected it offers
-    owner-only access. Success opens the binding screen.
+    GET /bindings/new/key binds a container that no agent needs to report. Key and policies has an agent choice that lists only approved agents, a key kind of devcontainer, compose, or name with its value, and a directory name field when the kind is not name, with the policy checkboxes. The agent filter of Add binding preselects its agent when it names an approved one; another value selects none. The form posts to POST /bindings as the bind screen does, with typed=yes, the agent, the key as kind:value, and the directory name, so it keeps the session and anti-forgery checks and the binding-created event. The controller decides the key, agent, and directory name: a key that is not name, for a container the agent does not report, needs a directory name, and a refused one answers 422 with this screen, the entered values, and the Key and policies tab selected. The summary shows the agent, key, and directory name. Settings, Effective policy, and preview are the bind screen's. Each offered agent carries its live session's connection and assignable groups, so the access group choice is the bind screen's for the selected agent and changes with it; with no agent selected it offers owner-only access. Success opens the binding screen.
   binding-screen: >-
-    GET /bindings/{id} shows one bound container, taking the agent from the
-    binding record. A binding key can select several reported containers; the
-    container query value chooses among those only. Above its tabs the screen
-    shows the container, its state, Save binding, Preview effective policy, a
-    Request recreate and an Unbind action set apart from them, and the live
-    summary without the key. Status has readiness with its reasons, each consumer
-    directory, its access group and listening sockets, and the last login or
-    renewal error, then the assignment, token, key, the directory name when the
-    binding has one, contract report, and pending transition state. Policies and Settings edit the
-    selection and settings. The selection also asks for one required value for each
-    {{binding.name}} placeholder of the selected policies, and the summary shows the
-    values. A saved value that no selected policy uses stays as an optional field,
-    which saving keeps and clearing removes. Effective policy has the saved composition and the
-    preview. Container setup shows the
-    agent-reported consumer directory and effective mount target with copyable
-    Docker Compose and docker run examples. Examples use the observed container
-    name and image and expand effective contract environment values. Compose
-    escapes interpolation and disables automatic host-path creation; the agent
-    owns the directory. Missing directory or image observations leave examples
-    unavailable rather than guessing a source. A binding whose container is not
-    reported shows the binding record with the state Not reported and says so,
-    with no Container setup tab and no contract report. A
-    failed read of the agent, its inventory or its bindings answers an error page,
-    keeps the reason of a failed submission, and never reads as the container
-    not being reported. A binding that does not exist gives a 404 page. Cancelling a recreate or unbind confirmation returns to
-    this screen.
+    GET /bindings/{id} shows one bound container, taking the agent from the binding record. A binding key can select several reported containers; the container query value chooses among those only. Above its tabs the screen shows the container, its state, Save binding, Preview effective policy, a Request recreate and an Unbind action set apart from them, and the live summary without the key. Status has readiness with its reasons, each consumer directory, its access group and listening sockets, and the last login or renewal error, then the assignment, token, key, the directory name when the binding has one, contract report, and pending transition state. Policies and Settings edit the selection and settings. The selection also asks for one required value for each {{binding.name}} placeholder of the selected policies, and the summary shows the values. A saved value that no selected policy uses stays as an optional field, which saving keeps and clearing removes. Effective policy has the saved composition and the preview. Container setup shows the agent-reported consumer directory and effective mount target with copyable Docker Compose and docker run examples. Examples use the observed container name and image and expand effective contract environment values. Compose escapes interpolation and disables automatic host-path creation; the agent owns the directory. Missing directory or image observations leave examples unavailable rather than guessing a source. A binding whose container is not reported shows the binding record with the state Not reported and says so, with no Container setup tab and no contract report. A failed read of the agent, its inventory or its bindings answers an error page, keeps the reason of a failed submission, and never reads as the container not being reported. A binding that does not exist gives a 404 page. Cancelling a recreate or unbind confirmation returns to this screen.
   binding-failures: >-
-    A failed create or change answers 422 with the same screen, its message, and
-    the values the operator entered, including text that does not validate and
-    the submitted revision, so that a retry cannot overwrite a concurrent edit.
-    The message is above the tabs. The answer carries the tab that owns the
-    problem as structured data, from the part of the form the validation names:
-    the key, a policy selection or composition belong to Key and policies or
-    Policies, and TTL, maximum TTL, access group, enforcement, and recreate
-    acknowledgement belong to Settings. That tab is selected. A problem with no
-    single owner, such as a revision conflict or a pending transition, keeps the
-    tab it was submitted from. The frontend does not read the message to choose
-    a tab. The bound screen links to its saved values. A failed preview keeps the
-    form and shows the message on Effective policy. A failed recreate or unbind
-    answers 422 with the binding screen and its message. A browser's refusal of
-    a required field selects the tab that holds the field, so that the browser
-    can focus it and show its own message. A store read that fails while answering
-    gives the error page with that message, in place of the screen. Session and
-    anti-forgery checks apply to every route.
+    A failed create or change answers 422 with the same screen, its message, and the values the operator entered, including text that does not validate and the submitted revision, so that a retry cannot overwrite a concurrent edit. The message is above the tabs. The answer carries the tab that owns the problem as structured data, from the part of the form the validation names: the key, a policy selection or composition belong to Key and policies or Policies, and TTL, maximum TTL, access group, enforcement, and recreate acknowledgement belong to Settings. That tab is selected. A problem with no single owner, such as a revision conflict or a pending transition, keeps the tab it was submitted from. The frontend does not read the message to choose a tab. The bound screen links to its saved values. A failed preview keeps the form and shows the message on Effective policy. A failed recreate or unbind answers 422 with the binding screen and its message. A browser's refusal of a required field selects the tab that holds the field, so that the browser can focus it and show its own message. A store read that fails while answering gives the error page with that message, in place of the screen. Session and anti-forgery checks apply to every route.
   policies-page: >-
-    Edits reusable HCL, Transit keys and SSH-engine roles, forwarding
-    selectors, mount target, and environment requirements. Token lifetime,
-    access group, and enforcement are edited on bindings. The editor is
-    separate from the binding settings and effective preview components.
-    The notice, problem, heading, and actions are above the tabs, with the name
-    on a new policy. Its tabs are OpenBao policy (token lifecycle, HCL, warnings),
-    SSH identities (Transit keys, SSH-engine roles, listing problems, unpermitted
-    cautions), and Container contract (mount target, environment). Transit
-    listing problems use the categories of keys-page: OpenBao did not answer,
-    so the Transit key list may be incomplete; a refused or failed list with
-    its category; or a named key that cannot be read with its category. The
-    keys that were read stay offered, and saved selections are retained. A
-    saved
-    policy's page adds a Bindings tab, and its name stays read-only in the
-    heading. The actions are above the tabs, so that a list's length cannot move
-    them. A problem from a refused save selects the tab that owns it, as
-    binding-failures describes. The Bindings tab lists every stored binding that
-    selects the policy, through the same projection as the Bindings page:
-    container name and image when reported, agent, key kind and value, state,
-    and a link to the binding screen. A binding with no reported container stays
-    listed and marked Not reported. A disconnected agent's row is labelled with
-    its last report. A binding on an agent that is not approved is listed with
-    that label; its agent's reports are not read. The header counts come from
-    the same rows, as bindings and agents, and link to the tab, which selects it
-    and moves focus to its panel, as does opening the page with that fragment. Each
-    row has the Edit action of the bindings page. A policy
-    with no bindings says so,
-    and a new policy has no such tab. Refused saves keep the tab. A failed
-    read answers 500 and not an empty list, and a refused save keeps its reason
-    on that answer. Only the agents that hold a listed binding are read.
-    A saved policy's page has a Delete policy action. GET `/policies/delete`
-    with the name in its query opens a confirm screen that names the policy and
-    its OpenBao policy; POST to the same address deletes. The name comes only
-    from the query. While any stored binding selects the policy, including one
-    with no reported container or on an agent that is not approved, the server
-    refuses whatever the page sent, the screen offers no delete, and it lists
-    the blocking bindings with links, through the Bindings tab's projection.
-    A failed read answers 500 and not an empty list. A policy that does not
-    exist answers 404 with a way back, and a failed delete keeps its reason and
-    offers the delete again. A successful delete returns to the Policies page
-    with a notice. Both routes require the operator session, and POST requires
-    the anti-forgery token.
-    A saved policy's page has a Rename action. GET `/policies/rename` with the
-    name in its query opens a screen that takes the new name, names the current
-    OpenBao policy, and states the count of affected bindings, that each gets a
-    fresh credential, and that token lifetime is unchanged. It lists those bindings
-    through the Bindings tab's projection. POST to the same address renames, and
-    the name comes only from the query. A refusal keeps the reason and what the
-    operator typed. A policy that does not exist answers 404 with a way back, which
-    also answers a replay. A successful rename opens the policy under its new name
-    with a notice. A rename that committed with its transition pending opens the same
-    page with a notice that the controller is finishing it. A rename to the same name
-    is not a refusal: it returns to the policy with a notice, in the status region
-    of every notice, that the name did not change. It records no revision or event,
-    writes nothing to OpenBao, and issues no credential. Both routes require the
-    operator session, and POST requires the anti-forgery token.
-    Simple path/capability HCL has graphical path rows and capability checkboxes.
-    Graphical edits replace only the chosen source span. Unsupported constructs
-    fall back to the complete raw HCL text; switching views alone does not
-    rewrite it. KV v2 browsing lists one metadata directory on demand under
-    kv-v2 entries in the shared openbao.secret-mounts catalog, with no data or
-    metadata reads and no mount discovery. The endpoint requires the existing operator session. It checks
-    the mount allowlist, non-root namespace, and relative directory so a query
-    cannot select another API path. Failed lists keep manual path entry usable.
-    Transit and SSH lists retain saved names and have independent offered and
-    not-forwardable toggles, plus manual name entry for cross-policy selectors.
-    Environment requirements use name/value rows. Binding TTL fields select an
-    integer amount and minutes/hours; SSH role TTL selects seconds/minutes/hours.
-    Existing server-side duration validation remains authoritative. The
-    Agent token renewal checkbox controls actual renewal and previews its
-    fixed update grant. Lookup/read and agent retirement/update are fixed.
-    Lifecycle paths are excluded from ordinary graphical editing; exact raw
-    lifecycle stanzas are replaced by managed grants at publication.
-    Advisory server-side HCL warnings appear beside both editor views. Raw and
-    graphical changes check the current source without blocking save; responses
-    for an older source are discarded. Failed checks leave save available.
-    Binding previews show compiled lifecycle grants and the resolved renewal
-    choice. With renewal disabled the agent waits for expiry and requests a
-    replacement credential; without the controller access stops at expiry.
-    No implicit default policy is attached to binding tokens. Path stanzas outside
-    configured AppRole, Transit, SSH, and secret-engine mounts produce advisory
-    warnings; the three exact token self-paths are expected. Initial page
-    rendering and the authenticated POST `/policies/warnings` share the
-    controller's computation. The editor checks unsaved HCL on field blur,
-    discards responses for changed HCL, and keeps saving available if the
-    check fails. The check uses the existing HCL parser and requires a literal
-    complete mount root before any glob or `+` segment. It does not evaluate
-    effective ACL capabilities or block saving. A key or role the
-    HCL does not permit is flagged. The header shows revision and usage counts.
-    Saving validates through OpenBao and preflights every affected binding.
+    Edits reusable HCL, Transit keys and SSH-engine roles, forwarding selectors, mount target, and environment requirements. Token lifetime, access group, and enforcement are edited on bindings. The editor is separate from the binding settings and effective preview components. The notice, problem, heading, and actions are above the tabs, with the name on a new policy. Its tabs are OpenBao policy (token lifecycle, HCL, warnings), SSH identities (Transit keys, SSH-engine roles, listing problems, unpermitted cautions), and Container contract (mount target, environment). Transit listing problems use the categories of keys-page: OpenBao did not answer, so the Transit key list may be incomplete; a refused or failed list with its category; or a named key that cannot be read with its category. The keys that were read stay offered, and saved selections are retained. A saved policy's page adds a Bindings tab, and its name stays read-only in the heading. The actions are above the tabs, so that a list's length cannot move them. A problem from a refused save selects the tab that owns it, as binding-failures describes. The Bindings tab lists every stored binding that selects the policy, through the same projection as the Bindings page: container name and image when reported, agent, key kind and value, state, and a link to the binding screen. A binding with no reported container stays listed and marked Not reported. A disconnected agent's row is labelled with its last report. A binding on an agent that is not approved is listed with that label; its agent's reports are not read. The header counts come from the same rows, as bindings and agents, and link to the tab, which selects it and moves focus to its panel, as does opening the page with that fragment. Each row has the Edit action of the bindings page. A policy with no bindings says so, and a new policy has no such tab. Refused saves keep the tab. A failed read answers 500 and not an empty list, and a refused save keeps its reason on that answer. Only the agents that hold a listed binding are read. A saved policy's page has a Delete policy action. GET `/policies/delete` with the name in its query opens a confirm screen that names the policy and its OpenBao policy; POST to the same address deletes. The name comes only from the query. While any stored binding selects the policy, including one with no reported container or on an agent that is not approved, the server refuses whatever the page sent, the screen offers no delete, and it lists the blocking bindings with links, through the Bindings tab's projection. A failed read answers 500 and not an empty list. A policy that does not exist answers 404 with a way back, and a failed delete keeps its reason and offers the delete again. A successful delete returns to the Policies page with a notice. Both routes require the operator session, and POST requires the anti-forgery token. A saved policy's page has a Rename action. GET `/policies/rename` with the name in its query opens a screen that takes the new name, names the current OpenBao policy, and states the count of affected bindings, that each gets a fresh credential, and that token lifetime is unchanged. It lists those bindings through the Bindings tab's projection. POST to the same address renames, and the name comes only from the query. A refusal keeps the reason and what the operator typed. A policy that does not exist answers 404 with a way back, which also answers a replay. A successful rename opens the policy under its new name with a notice. A rename that committed with its transition pending opens the same page with a notice that the controller is finishing it. A rename to the same name is not a refusal: it returns to the policy with a notice, in the status region of every notice, that the name did not change. It records no revision or event, writes nothing to OpenBao, and issues no credential. Both routes require the operator session, and POST requires the anti-forgery token. Simple path/capability HCL has graphical path rows and capability checkboxes. Graphical edits replace only the chosen source span. Unsupported constructs fall back to the complete raw HCL text; switching views alone does not rewrite it. KV v2 browsing lists one metadata directory on demand under kv-v2 entries in the shared openbao.secret-mounts catalog, with no data or metadata reads and no mount discovery. The endpoint requires the existing operator session. It checks the mount allowlist, non-root namespace, and relative directory so a query cannot select another API path. Failed lists keep manual path entry usable. Transit and SSH lists retain saved names and have independent offered and not-forwardable toggles, plus manual name entry for cross-policy selectors. Environment requirements use name/value rows. Binding TTL fields select an integer amount and minutes/hours; SSH role TTL selects seconds/minutes/hours. Existing server-side duration validation remains authoritative. The Agent token renewal checkbox controls actual renewal and previews its fixed update grant. Lookup/read and agent retirement/update are fixed. Lifecycle paths are excluded from ordinary graphical editing; exact raw lifecycle stanzas are replaced by managed grants at publication. Advisory server-side HCL warnings appear beside both editor views. Raw and graphical changes check the current source without blocking save; responses for an older source are discarded. Failed checks leave save available. Binding previews show compiled lifecycle grants and the resolved renewal choice. With renewal disabled the agent waits for expiry and requests a replacement credential; without the controller access stops at expiry. No implicit default policy is attached to binding tokens. Path stanzas outside configured AppRole, Transit, SSH, and secret-engine mounts produce advisory warnings; the three exact token self-paths are expected. Initial page rendering and the authenticated POST `/policies/warnings` share the controller's computation. The editor checks unsaved HCL on field blur, discards responses for changed HCL, and keeps saving available if the check fails. The check uses the existing HCL parser and requires a literal complete mount root before any glob or `+` segment. It does not evaluate effective ACL capabilities or block saving. A key or role the HCL does not permit is flagged. The header shows revision and usage counts. Saving validates through OpenBao and preflights every affected binding.
   openbao-ui-links: >-
-    An optional public openbao.ui-url adds a plain OpenBao UI anchor beside
-    OpenBao keys in the sidebar and beside the policy editor's OpenBao policy
-    heading for both new and saved policies. Both use the server-computed
-    namespace-aware URL and open a new tab with noopener noreferrer. Saving or
-    discarding the form is independent of opening the link. OpenBao has its
-    own OIDC admission and browser session as defined by openbao-admin-access.
+    An optional public openbao.ui-url adds a plain OpenBao UI anchor beside OpenBao keys in the sidebar and beside the policy editor's OpenBao policy heading for both new and saved policies. Both use the server-computed namespace-aware URL and open a new tab with noopener noreferrer. Saving or discarding the form is independent of opening the link. OpenBao has its own OIDC admission and browser session as defined by openbao-admin-access.
   keys-page: >-
-    Lists Transit keys under the configured Transit mount with type, latest
-    version, SSH fingerprint, and the policies that name each, and SSH-engine
-    roles under the configured SSH mount with allowed users, certificate
-    time-to-live, and the policies that name each. Keys can be created and
-    rotated; roles can be created. No secret value is read or shown. A list
-    entry that ends in a slash, such as import/ after a key import, is a
-    directory and not a key, because OpenBao refuses a key name with a slash,
-    so it is not read or shown. When a list is incomplete, the page names why
-    above the lists, from the failure category. OpenBao did not answer shows
-    only when a list request got no answer: the connection failed or the
-    request timed out. A list that OpenBao refuses or answers with an error
-    names that category, such as permission refused, and the other list stays
-    shown. A listed Transit key that cannot be read is named with its category,
-    and every key that can be read stays listed. When a key read gets no
-    answer, no further key is read: the keys already read stay listed, that key
-    is named with OpenBao did not answer, and the page says OpenBao did not
-    answer.
+    Lists Transit keys under the configured Transit mount with type, latest version, SSH fingerprint, and the policies that name each, and SSH-engine roles under the configured SSH mount with allowed users, certificate time-to-live, and the policies that name each. Keys can be created and rotated; roles can be created. No secret value is read or shown. A list entry that ends in a slash, such as import/ after a key import, is a directory and not a key, because OpenBao refuses a key name with a slash, so it is not read or shown. When a list is incomplete, the page names why above the lists, from the failure category. OpenBao did not answer shows only when a list request got no answer: the connection failed or the request timed out. A list that OpenBao refuses or answers with an error names that category, such as permission refused, and the other list stays shown. A listed Transit key that cannot be read is named with its category, and every key that can be read stays listed. When a key read gets no answer, no further key is read: the keys already read stay listed, that key is named with OpenBao did not answer, and the page says OpenBao did not answer.
   operator-keys-page: >-
-    Shows the controller SSH host-key fingerprint. Pending operator keys appear
-    first with their presented label, fingerprint, and first-seen time, and a
-    form that approves the key with its final label and grant, or rejects it.
-    The form offers each approved agent and each stored policy as a checkbox,
-    and one checkbox per list for all names, which posts `*`. Selecting all
-    names disables the named checkboxes and the typed names, so that the list
-    posts `*` alone. A text field in each list takes names the form does not
-    offer, such as an agent that is not approved yet or a policy that a
-    `policy-write` key will create. The form posts one value for each selected
-    name and one for the typed names. The server reads names separated by
-    commas or white space from every value and validates the grant as the
-    operator interface defines. The page holds agent and policy names only.
-    Below the choices, a summary in a live region states for `read`, `bind`,
-    and `policy-write` whether the key can do it, and on which agents and
-    policies, in the terms of the grant rules. It names each reason the server
-    refuses the choice, and updates on each change. Approved keys list their
-    grant, approver, and last use, with Edit grant and a revoke action that asks
-    for confirmation. Revoked and rejected keys list who decided.
+    Shows the controller SSH host-key fingerprint. Pending operator keys appear first with their presented label, fingerprint, and first-seen time, and a form that approves the key with its final label and grant, or rejects it. The form offers each approved agent and each stored policy as a checkbox, and one checkbox per list for all names, which posts `*`. Selecting all names disables the named checkboxes and the typed names, so that the list posts `*` alone. A text field in each list takes names the form does not offer, such as an agent that is not approved yet or a policy that a `policy-write` key will create. The form posts one value for each selected name and one for the typed names. The server reads names separated by commas or white space from every value and validates the grant as the operator interface defines. The page holds agent and policy names only. Below the choices, a summary in a live region states for `read`, `bind`, and `policy-write` whether the key can do it, and on which agents and policies, in the terms of the grant rules. It names each reason the server refuses the choice, and updates on each change. Approved keys list their grant, approver, and last use, with Edit grant and a revoke action that asks for confirmation. Revoked and rejected keys list who decided.
   operator-key-grant-page: >-
-    Edits an approved key's grant. It shows the key's label, state, and
-    fingerprint, and the approval form's choices and summary, starting from the
-    grant the key holds; a stored name the screen does not offer is in the
-    typed names. Validate checks the grant without saving it, and Save applies
-    it, with no review step. The form posts the grant it started from, so that
-    a save after another edit is refused and the screen keeps the edit and says
-    why. A policy's Operator keys tab, on Create policy and Edit policy, has one
-    checkbox per approved key with the key's actions. The form posts the keys it
-    listed and those that held the policy when it opened, so that a save adds or
-    removes the policy only for keys whose box changed. A key whose list is `*`
-    is checked and disabled, with All policies beside its actions.
+    Edits an approved key's grant. It shows the key's label, state, and fingerprint, and the approval form's choices and summary, starting from the grant the key holds; a stored name the screen does not offer is in the typed names. Validate checks the grant without saving it, and Save applies it, with no review step. The form posts the grant it started from, so that a save after another edit is refused and the screen keeps the edit and says why. A policy's Operator keys tab, on Create policy and Edit policy, has one checkbox per approved key with the key's actions. The form posts the keys it listed and those that held the policy when it opened, so that a save adds or removes the policy only for keys whose box changed. A key whose list is `*` is checked and disabled, with All policies beside its actions.
   events-page: >-
-    Lists controller and agent events newest first with time, source,
-    operation, outcome with categorical error, subject, operator where
-    recorded, and latency, filterable by outcome and source. It shows only the
-    fields the operational-event schema allows. The events of one grant edit,
-    which share a time, a key, and an operator, are one row that names the key
-    as `key:<label>` and opens the old and new agents, policies, and actions.
-    An edit with a row gathers its events from the whole retained history, also
-    past the row limit. An edit without both of its bounding events, as when
-    retention dropped its oldest, says that part of it is no longer in the
-    history and shows no grant.
+    Lists controller and agent events newest first with time, source, operation, outcome with categorical error, subject, operator where recorded, and latency, filterable by outcome and source. It shows only the fields the operational-event schema allows. The events of one grant edit, which share a time, a key, and an operator, are one row that names the key as `key:<label>` and opens the old and new agents, policies, and actions. An edit with a row gathers its events from the whole retained history, also past the row limit. An edit without both of its bounding events, as when retention dropped its oldest, says that part of it is no longer in the history and shows no grant.
   accessibility: >-
-    Every page works at phone width: below 792 pixels the navigation
-    collapses into the Menu control, and wide tables scroll inside their own
-    box. At 390 by 844 pixels with no scroll, the page heading, the primary
-    action, and the tab list of the policy editor and the binding editor
-    start in the first screen. To keep the binding editor's tab list there,
-    its decision summary uses two columns below 792 pixels, and the tabs of
-    both editors stay in one row that scrolls sideways. A tab that takes focus
-    or becomes selected scrolls into view, and an edge of the row with tabs
-    beyond it fades. Below 792 pixels,
-    focus in the navigation uses the navigation text color, so that it is
-    visible on the dark background. Controls are native buttons, links, and
-    labelled inputs with visible focus, at least 44 pixels high. Text meets a
-    4.5:1 contrast ratio, and states are distinguished by text, not color
-    alone.
+    Every page works at phone width: below 792 pixels the navigation collapses into the Menu control, and wide tables scroll inside their own box. At 390 by 844 pixels with no scroll, the page heading, the primary action, and the tab list of the policy editor and the binding editor start in the first screen. To keep the binding editor's tab list there, its decision summary uses two columns below 792 pixels, and the tabs of both editors stay in one row that scrolls sideways. A tab that takes focus or becomes selected scrolls into view, and an edge of the row with tabs beyond it fades. Below 792 pixels, focus in the navigation uses the navigation text color, so that it is visible on the dark background. Controls are native buttons, links, and labelled inputs with visible focus, at least 44 pixels high. Text meets a 4.5:1 contrast ratio, and states are distinguished by text, not color alone.
 verification: >-
-  Unit tests cover ID token validation failures for issuer, audience, expiry,
-  nonce, and signature; group admission with no groups claim, no allowed
-  group, and one allowed group among several; state and PKCE mismatch on the
-  callback; session expiry and sign-out; and anti-forgery rejection. The
-  integration gate runs a test OpenID Connect provider, signs in an allowed
-  and a disallowed account, and verifies that an operator event names the
-  operator. The demo recorder (`task docs:screenshots`) is the browser
-  test: docs/demo/web.sh walks sign-in, agent approval, policy, and binding
-  at 1280 by 800 pixels, and docs/demo/phone.sh then checks the first-screen
-  positions at 390 by 844 pixels, the one row of tabs with its faded edges and
-  keyboard focus on each tab, and the Menu control with pointer and keyboard. The recording fails when a check fails. Each change to a
-  screenshot input requires a new recording, and `task ci` rejects a stale
-  recording receipt.
+  Unit tests cover ID token validation failures for issuer, audience, expiry, nonce, and signature; group admission with no groups claim, no allowed group, and one allowed group among several; state and PKCE mismatch on the callback; session expiry and sign-out; and anti-forgery rejection. The integration gate runs a test OpenID Connect provider, signs in an allowed and a disallowed account, and verifies that an operator event names the operator. The demo recorder (`task docs:screenshots`) is the browser test: docs/demo/web.sh walks sign-in, agent approval, policy, and binding at 1280 by 800 pixels, and docs/demo/phone.sh then checks the first-screen positions at 390 by 844 pixels, the one row of tabs with its faded edges and keyboard focus on each tab, and the Menu control with pointer and keyboard. The recording fails when a check fails. Each change to a screenshot input requires a new recording, and `task ci` rejects a stale recording receipt.

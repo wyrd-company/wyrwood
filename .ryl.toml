@@ -3,7 +3,39 @@
 #   supports: Taskfile
 # ---
 
+# The release-chain template, Intentional, pnpm, and docgen own these files.
+exclude = [
+  ".intentional/intents/**",
+  "CHANGELOG.md",
+  "docs/user/CHANGELOG.md",
+  "docs/user/configuration.md",
+  "docs/user/policy-reference.md",
+  "docs/user/cli-reference.md",
+  "docs/user/operator-go-reference.md",
+  "docs/user/agent-controller-protocol-reference.md",
+  "docs/user/operational-events-reference.md",
+  "internal/web/frontend/pnpm-lock.yaml",
+  ".github/actions/intentional-release/**",
+  ".github/actions/intentional/action.yml",
+  ".github/workflows/abandon.yml",
+  ".github/workflows/build.yml",
+  ".github/workflows/publish-ghcr.yml",
+  ".github/workflows/publish-github-release.yml",
+  ".github/workflows/publish-linux-packages.yml",
+  ".github/workflows/rehearse.yml",
+  ".github/workflows/release.yml",
+  ".github/workflows/smoke.yml",
+  ".github/workflows/version.yml",
+]
+
+[files]
+yaml = ["*.yaml", "*.yml"]
+markdown = ["*.md"]
+
 # Keep repository lint rules independent of user-level configuration.
+[lint.rules]
+line-length = "disable"
+
 [lint.rules.braces]
 level = "error"
 forbid = false
@@ -15,7 +47,7 @@ max-spaces-inside-empty = 0
 [lint.rules.brackets]
 level = "error"
 forbid = false
-min-spaces-inside = 1
+min-spaces-inside = 0
 max-spaces-inside = 1
 min-spaces-inside-empty = 0
 max-spaces-inside-empty = 0
@@ -47,12 +79,6 @@ level = "error"
 spaces = 2
 indent-sequences = true
 check-multi-line-strings = true
-
-[lint.rules.line-length]
-level = "warning"
-max = 100
-allow-non-breakable-words = true
-allow-non-breakable-inline-mappings = true
 
 [lint.rules.new-line-at-end-of-file]
 level = "error"
@@ -95,3 +121,10 @@ forbid-merge-key-shadowing = false   # ryl-only
 ".github/workflows/release.yml" = ["brackets", "indentation", "line-length"]
 ".github/workflows/smoke.yml" = ["brackets", "indentation", "line-length"]
 ".github/workflows/version.yml" = ["brackets", "indentation", "line-length"]
+
+[format]
+prose-wrap = "never"
+keep-quotes = true
+quote-style = "preserve"
+brace-spacing = true
+max-blank-lines = 1

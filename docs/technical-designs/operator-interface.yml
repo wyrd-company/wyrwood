@@ -8,136 +8,42 @@ relationships:
     - web-interface
     - command-line-interface
 objective: >-
-  Let a script or a program manage policies and bindings on the controller over
-  SSH, with a key that an operator approved and scoped, so that a workspace can be
-  stood up from end to end with no step in the web interface.
+  Let a script or a program manage policies and bindings on the controller over SSH, with a key that an operator approved and scoped, so that a workspace can be stood up from end to end with no step in the web interface.
 background:
   current-design: >-
-    Policies and bindings are managed in the web interface, by an operator who
-    signed in through OIDC. Agents hold SSH keys that an operator approved, and
-    those keys are limited to the agent protocol.
+    Policies and bindings are managed in the web interface, by an operator who signed in through OIDC. Agents hold SSH keys that an operator approved, and those keys are limited to the agent protocol.
   problems:
     - A workspace needs a policy and a binding by hand in the middle of a scripted sequence.
     - A tool that creates workspaces cannot do those steps at all, and it must not spawn a command-line tool to do them.
 design-challenges:
   separate-roles: >-
-    An operator key must not act as an agent, and an agent key must not act as an
-    operator, whichever list a key reached first.
+    An operator key must not act as an agent, and an agent key must not act as an operator, whichever list a key reached first.
   bounded-authority: >-
-    The web interface holds the controller's full authority. A key needs less, so
-    that a tool that only binds workspaces cannot change what a workspace may read.
+    The web interface holds the controller's full authority. A key needs less, so that a tool that only binds workspaces cannot change what a workspace may read.
   repeatable: >-
     A script runs again after a failure, so each command must be safe to repeat.
 proposed-design:
   high-level-overview: >-
-    An operator key is a second kind of SSH client on the controller's listener, with
-    its own username form, its own list, and its own subsystem. An operator signed in
-    through OIDC approves each key and sets its grant. A public Go package is the
-    client, and the command line is a thin layer over it.
+    An operator key is a second kind of SSH client on the controller's listener, with its own username form, its own list, and its own subsystem. An operator signed in through OIDC approves each key and sets its grant. A public Go package is the client, and the command line is a thin layer over it.
   identity: >-
-    A connection presents the SSH username `operator:<label>` and one key. The
-    label holds 1 to 64 letters, digits, dots, underscores, and hyphens, and starts
-    with a letter or digit. A colon cannot occur in a hostname, so the username
-    cannot be an agent's. The username selects the list: the controller looks an
-    operator username up in the operator keys and any other username in the agents.
-    Each offered key clears the identity of the key offered before it, so that the
-    identity is always that of the key that signed.
+    A connection presents the SSH username `operator:<label>` and one key. The label holds 1 to 64 letters, digits, dots, underscores, and hyphens, and starts with a letter or digit. A colon cannot occur in a hostname, so the username cannot be an agent's. The username selects the list: the controller looks an operator username up in the operator keys and any other username in the agents. Each offered key clears the identity of the key offered before it, so that the identity is always that of the key that signed.
   approval: >-
-    An unknown key that presents an operator username is recorded as pending, with
-    the same authentication failure as any other refused key. A key on the agent
-    list is not recorded on the operator list, and a key on the operator list is
-    not recorded on the agent list. The list holds at most 256 pending keys. The
-    Operator keys screen approves a pending key with its final label and its grant,
-    or rejects it. A key's state is pending, approved, rejected, or revoked. A label
-    of an approved or revoked key cannot be used again.
+    An unknown key that presents an operator username is recorded as pending, with the same authentication failure as any other refused key. A key on the agent list is not recorded on the operator list, and a key on the operator list is not recorded on the agent list. The list holds at most 256 pending keys. The Operator keys screen approves a pending key with its final label and its grant, or rejects it. A key's state is pending, approved, rejected, or revoked. A label of an approved or revoked key cannot be used again.
   grant-edit: >-
-    The Operator keys screen edits an approved key's grant, and a policy's Operator
-    keys tab adds the policy to the keys checked there and removes it from the keys
-    cleared there. Both change the same stored grant, and nothing else of the key:
-    its fingerprint, label, public key, and approval stay. An edit names the grant
-    it started from and fails with nothing changed when another edit came first,
-    and the changes of one policy save apply together or not at all. The policy tab
-    changes only the policy list, never the actions, and never a key whose list is
-    `*`: adding the policy to it changes nothing, and removing it is refused. No
-    operator request changes a grant.
+    The Operator keys screen edits an approved key's grant, and a policy's Operator keys tab adds the policy to the keys checked there and removes it from the keys cleared there. Both change the same stored grant, and nothing else of the key: its fingerprint, label, public key, and approval stay. An edit names the grant it started from and fails with nothing changed when another edit came first, and the changes of one policy save apply together or not at all. The policy tab changes only the policy list, never the actions, and never a key whose list is `*`: adding the policy to it changes nothing, and removing it is refused. No operator request changes a grant.
   grant: >-
-    A grant lists allowed agents, allowed policy names, and actions. The lists of
-    agents and policies each hold exact names, or the single entry `*` for all names,
-    and an empty one permits nothing. The actions are `read`, `bind`, and
-    `policy-write`, and approval needs at least one. Every request reads the key and
-    its grant again, so that a revocation
-    or a grant edit holds for a session that is already open. A grant covers a binding
-    when it allows the binding's agent and every policy it holds. `read` lists and
-    returns only policies and bindings the grant covers. `bind` creates, changes, and
-    removes bindings the grant covers, and a change needs the grant to allow every
-    policy it selects. `policy-write` writes a policy the grant allows, when the grant
-    covers every binding that holds it. A refused change records its operation with the
-    outcome `denied` and the error `outside-grant`.
+    A grant lists allowed agents, allowed policy names, and actions. The lists of agents and policies each hold exact names, or the single entry `*` for all names, and an empty one permits nothing. The actions are `read`, `bind`, and `policy-write`, and approval needs at least one. Every request reads the key and its grant again, so that a revocation or a grant edit holds for a session that is already open. A grant covers a binding when it allows the binding's agent and every policy it holds. `read` lists and returns only policies and bindings the grant covers. `bind` creates, changes, and removes bindings the grant covers, and a change needs the grant to allow every policy it selects. `policy-write` writes a policy the grant allows, when the grant covers every binding that holds it. A refused change records its operation with the outcome `denied` and the error `outside-grant`.
   transport: >-
-    A connection opens the `wyrwood-operator` SSH subsystem and exchanges one JSON
-    object per line, as the operator protocol specification defines: its transport
-    and limits, its operations with their request and response bodies, its error
-    codes, and what a repeated request does. The Go types of the `operator` package
-    encode the messages, and the controller decodes with the same types, so that
-    both ends hold one definition. Every request reads the key again before the
-    controller reads the request.
+    A connection opens the `wyrwood-operator` SSH subsystem and exchanges one JSON object per line, as the operator protocol specification defines: its transport and limits, its operations with their request and response bodies, its error codes, and what a repeated request does. The Go types of the `operator` package encode the messages, and the controller decodes with the same types, so that both ends hold one definition. Every request reads the key again before the controller reads the request.
   repeating-a-command: >-
-    A script runs a command again with no need to know how far the earlier run got,
-    and the specification states the result for each operation. `bind` compares the
-    effective selection and not the request text, so that settings left out and
-    settings that name the defaults are the same selection. A directory name that the
-    binding does not have differs as another selection does, and a request without one
-    accepts any, so that a client that does not send the field repeats its bind.
+    A script runs a command again with no need to know how far the earlier run got, and the specification states the result for each operation. `bind` compares the effective selection and not the request text, so that settings left out and settings that name the defaults are the same selection. A directory name that the binding does not have differs as another selection does, and a request without one accepts any, so that a client that does not send the field repeats its bind.
   binding-change: >-
-    A change replaces an existing binding's policies and settings, including the values
-    its policies read. It applies as an edit in the web interface does: the binding keeps
-    its ID, AppRole, and consumer directory, the container's old token is revoked, and the
-    agent logs in again with the new selection, so a running container reads with it with
-    no restart and its sockets stay in place. The change names the revision it read, so
-    that a stale edit fails as it does in the web interface. `bind` never changes a
-    binding, so that a script cannot read a binding as what it asked for when it is not.
+    A change replaces an existing binding's policies and settings, including the values its policies read. It applies as an edit in the web interface does: the binding keeps its ID, AppRole, and consumer directory, the container's old token is revoked, and the agent logs in again with the new selection, so a running container reads with it with no restart and its sockets stay in place. The change names the revision it read, so that a stale edit fails as it does in the web interface. `bind` never changes a binding, so that a script cannot read a binding as what it asked for when it is not.
   policy-put: >-
-    A put sets a policy's HCL. A new policy takes the default contract and token
-    renewal. A policy that exists keeps its contract, and it keeps its SSH identities
-    unless the request names them. It goes through the same preflight and publication
-    as a save in the web interface.
+    A put sets a policy's HCL. A new policy takes the default contract and token renewal. A policy that exists keeps its contract, and it keeps its SSH identities unless the request names them. It goes through the same preflight and publication as a save in the web interface.
   go-package: >-
-    The package `github.com/wyrd-company/wyrwood/operator` is public. `Login` records a
-    key and reports whether it is approved. `Dial` needs a pinned host key. A signer is
-    a file from `LoadOrCreateKey`, or one key of an SSH agent from `SelectAgentKey`, by
-    its SHA256 fingerprint, its public key, or its comment. A connection offers only that
-    key, so that no other key in the agent is recorded as pending. Errors match
-    `ErrNotApproved`, `ErrOutsideGrant`, `ErrHostKeyMismatch`, `ErrRevisionDiffers`, and
-    the others of the package with `errors.Is`. `ChangeBinding` is in the package and not
-    in the command line. `Profile` saves a login for the command line, with
-    owner-only mode and no private key. The command line holds only its arguments and
-    projections.
+    The package `github.com/wyrd-company/wyrwood/operator` is public. `Login` records a key and reports whether it is approved. `Dial` needs a pinned host key. A signer is a file from `LoadOrCreateKey`, or one key of an SSH agent from `SelectAgentKey`, by its SHA256 fingerprint, its public key, or its comment. A connection offers only that key, so that no other key in the agent is recorded as pending. Errors match `ErrNotApproved`, `ErrOutsideGrant`, `ErrHostKeyMismatch`, `ErrRevisionDiffers`, and the others of the package with `errors.Is`. `ChangeBinding` is in the package and not in the command line. `Profile` saves a login for the command line, with owner-only mode and no private key. The command line holds only its arguments and projections.
   audit: >-
-    Mutations carry the subject `key:<label>` in events and in the saved-by and
-    created-by fields. Approving, rejecting, and revoking a key record their own events,
-    which name the key's fingerprint and the operator who decided. A grant edit
-    records `operator-key-grant-changed` for each entry of the old and new grant,
-    between two events that name no entry, with one time, the key's fingerprint,
-    and the operator, as the operational events specification defines. A binding change
-    records each policy of the selection before and after it, as the operational
-    events specification defines. Every refused change records `binding-changed` with
-    the key and no policy, also a change with no revision or of a binding that does
-    not exist.
+    Mutations carry the subject `key:<label>` in events and in the saved-by and created-by fields. Approving, rejecting, and revoking a key record their own events, which name the key's fingerprint and the operator who decided. A grant edit records `operator-key-grant-changed` for each entry of the old and new grant, between two events that name no entry, with one time, the key's fingerprint, and the operator, as the operational events specification defines. A binding change records each policy of the selection before and after it, as the operational events specification defines. Every refused change records `binding-changed` with the key and no policy, also a change with no revision or of a binding that does not exist.
   verification: >-
-    Controller tests run real SSH against a real OpenBao and cover pending, approved,
-    rejected, and revoked keys, a pinned host key, keys that try the other role in both
-    orders, an agent connection on the operator subsystem and the reverse, an offered key
-    followed by a key that fails, each action and each list of a grant, a binding that
-    holds a policy outside the grant, a policy that a binding outside the grant holds,
-    repeated commands, a repeated bind after an OpenBao failure, a binding change inside
-    and outside the grant, a change made stale by another change, a repeated change
-    after an OpenBao failure, and a revocation with a session open. An integration test
-    changes a running container's binding with the client and reads with the added
-    policy, with no restart and with the consumer directory and sockets in place. A test
-    keeps the public status type equal to the controller's. A command test drives each
-    command against a real controller. Web tests approve, reject, and revoke through the
-    pages. A web test adds a policy to a key's grant through the pages, and the client
-    that the key opened before the edit binds the policy on its next request. Tests
-    cover a stale edit, a refused grant, the policy tab's additions and removals, a
-    key with all policies, the events of an edit, and a scan that only the web
-    interface calls the code that writes a grant.
+    Controller tests run real SSH against a real OpenBao and cover pending, approved, rejected, and revoked keys, a pinned host key, keys that try the other role in both orders, an agent connection on the operator subsystem and the reverse, an offered key followed by a key that fails, each action and each list of a grant, a binding that holds a policy outside the grant, a policy that a binding outside the grant holds, repeated commands, a repeated bind after an OpenBao failure, a binding change inside and outside the grant, a change made stale by another change, a repeated change after an OpenBao failure, and a revocation with a session open. An integration test changes a running container's binding with the client and reads with the added policy, with no restart and with the consumer directory and sockets in place. A test keeps the public status type equal to the controller's. A command test drives each command against a real controller. Web tests approve, reject, and revoke through the pages. A web test adds a policy to a key's grant through the pages, and the client that the key opened before the edit binds the policy on its next request. Tests cover a stale edit, a refused grant, the policy tab's additions and removals, a key with all policies, the events of an edit, and a scan that only the web interface calls the code that writes a grant.

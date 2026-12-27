@@ -24,7 +24,7 @@ release-units:
         template: '{version}'
   wyrwood-docs:
     path: docs/user
-    depends-on: [ wyrwood ]
+    depends-on: [wyrwood]
     projections:
       - adapter: yaml
         file: docs.yml
