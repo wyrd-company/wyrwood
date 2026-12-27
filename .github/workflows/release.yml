@@ -175,9 +175,20 @@ jobs:
       WYRD_TOOLS_DOCS_PUBLISHER_APP_ID: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_APP_ID }}
       WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY }}
 
+  hook-go-module-tag:
+    needs: [claim, build, smoke-github-release, smoke-ghcr, smoke-linux-packages, publish-github-release]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).hooks['go-module-tag'].release_unit == 'wyrwood'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/tag-go-module.yml
+    with:
+      "tag": ${{ fromJSON(needs.claim.outputs.tags)['wyrwood'] }}
+
   publish-notes:
     name: Publish the GitHub Release
-    needs: [claim, build, smoke-github-release, smoke-ghcr, smoke-linux-packages, publish-github-release, publish-ghcr, publish-linux-packages, hook-product-page, hook-docs]
+    needs: [claim, build, smoke-github-release, smoke-ghcr, smoke-linux-packages, publish-github-release, publish-ghcr, publish-linux-packages, hook-product-page, hook-docs, hook-go-module-tag]
     if: >-
       !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
       !fromJSON(inputs.plan).targets['github-release']
@@ -198,7 +209,7 @@ jobs:
 
   end:
     name: End the release
-    needs: [claim, build, smoke-github-release, smoke-ghcr, smoke-linux-packages, publish-github-release, publish-ghcr, publish-linux-packages, hook-product-page, hook-docs, publish-notes]
+    needs: [claim, build, smoke-github-release, smoke-ghcr, smoke-linux-packages, publish-github-release, publish-ghcr, publish-linux-packages, hook-product-page, hook-docs, hook-go-module-tag, publish-notes]
     if: >-
       !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success'
     runs-on: ubuntu-latest

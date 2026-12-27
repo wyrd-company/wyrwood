@@ -28,7 +28,8 @@
         "github_release_unit": "wyrwood",
         "hooks": [
           "product-page publish-docs.yml wyrwood follows=github-release,ghcr,linux-packages tag-input=ref secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY",
-          "docs publish-docs.yml wyrwood-docs follows=github-release,ghcr,linux-packages tag-input=ref secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY"
+          "docs publish-docs.yml wyrwood-docs follows=github-release,ghcr,linux-packages tag-input=ref secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY",
+          "go-module-tag tag-go-module.yml wyrwood follows=github-release tag-input=tag permissions=contents:write"
         ],
         "keep_staged_files": false,
         "linux_packages": [
@@ -40,7 +41,9 @@
           "amd64",
           "arm64"
         ],
-        "linux_packages_aur": [],
+        "linux_packages_aur": [
+          "wyrwood-bin wyrwood version"
+        ],
         "linux_packages_rpm_repository": "https://repo.wyrd.foo/wyrd.repo",
         "linux_packages_secrets": "REPO_WYRD_FOO_PUBLISHER_APP_ID,REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY",
         "linux_packages_submit_recipe": "wyrd-company/repo.wyrd.foo/.github/actions/submit-linux-packages@386939c7e8f4b000b1e73b5ad87176381d39c91b",
@@ -366,7 +369,7 @@
           "origin": "toha"
         },
         ".github/intentional/plan.json": {
-          "blob": "f07868071d16c1b89b9821810e544a2001331be1",
+          "blob": "7968eeda07f726bd708233a1feac414b74019844",
           "mode": "100644",
           "origin": "toha"
         },
@@ -396,7 +399,7 @@
           "origin": "toha"
         },
         ".github/workflows/publish-linux-packages.yml": {
-          "blob": "fedd0b069ebbe12978b282db6d740048f5022de3",
+          "blob": "eaf6cd7a319e45924bf493e108bcad51dc486043",
           "mode": "100644",
           "origin": "toha"
         },
@@ -406,7 +409,7 @@
           "origin": "toha"
         },
         ".github/workflows/release.yml": {
-          "blob": "4b5424ea03e94c2f83a1f5366f5b6d0bd5f4a763",
+          "blob": "c295207e5bebb2f02ffdcb814e5979a093e20069",
           "mode": "100644",
           "origin": "toha"
         },

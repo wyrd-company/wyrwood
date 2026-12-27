@@ -32,6 +32,11 @@
         },
         "rpm": {
           "repository_file": "https://repo.wyrd.foo/wyrd.repo"
+        },
+        "aur": {
+          "packages": [
+            "wyrwood-bin"
+          ]
         }
       }
     }
@@ -54,6 +59,13 @@
         "linux-packages"
       ],
       "tag_input": "ref"
+    },
+    "go-module-tag": {
+      "release_unit": "wyrwood",
+      "follows": [
+        "github-release"
+      ],
+      "tag_input": "tag"
     }
   },
   "environments": [],
@@ -66,6 +78,7 @@
     "published:ghcr": "publish-ghcr.yml",
     "published:linux-packages": "publish-linux-packages.yml",
     "ran:product-page": "publish-docs.yml",
-    "ran:docs": "publish-docs.yml"
+    "ran:docs": "publish-docs.yml",
+    "ran:go-module-tag": "tag-go-module.yml"
   }
 }

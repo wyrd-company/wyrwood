@@ -137,3 +137,23 @@ jobs:
           VERSION: ${{ needs.download.outputs.version }}
           COMMANDS: "[\"wyrwood wyrwood version\"]"
         run: bash .github/actions/intentional-release/linux-packages/install.sh served "$FORMAT" "$ARCHITECTURE" "$VERSION" "$RUNNER_TEMP/staged/github-release" "$COMMANDS"
+
+  served-aur:
+    name: Install published AUR packages
+    needs: [download, submit]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: staged-linux-packages
+          path: ${{ runner.temp }}/staged/github-release
+      - name: Build and install from the AUR
+        env:
+          VERSION: ${{ needs.download.outputs.version }}
+          COMMANDS: "[\"wyrwood-bin wyrwood version\"]"
+        run: bash .github/actions/intentional-release/linux-packages/served-aur.sh "$VERSION" "$RUNNER_TEMP/staged/github-release" "$COMMANDS"
