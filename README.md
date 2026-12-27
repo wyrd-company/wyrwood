@@ -171,10 +171,12 @@ The `Publish to wyrd.foo` workflow (`.github/workflows/publish-docs.yml`)
 publishes `docs/user/` through the `wyrd.foo` reusable workflow. `Release`
 calls it as a release hook for `wyrwood` (`product-page`, after the GitHub
 release, GHCR image, and — on stable releases — Linux packages publish) and
-for `wyrwood-docs` (`docs`, with no product artifact dependencies). A plain
-push to `main` does not publish. To publish an existing tag or commit again,
-dispatch it with that `ref`. Documentation publishing uses these separate
-secrets:
+for `wyrwood-docs` (`docs`, with no product artifact dependencies on docs-only
+cuts; when `wyrwood` and `wyrwood-docs` ship together in a mixed release, the
+`docs` hook waits for product publishing: `github-release`, `ghcr`, and
+`linux-packages`). A plain push to `main` does not publish. To publish an
+existing tag or commit again, dispatch it with that `ref`. Documentation
+publishing uses these separate secrets:
 
 - `WYRD_TOOLS_DOCS_PUBLISHER_APP_ID`
 - `WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY`

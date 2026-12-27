@@ -227,10 +227,13 @@ paru -S wyrwood-bin
 
 ### Release archive
 
-Each [GitHub release](https://github.com/wyrd-company/wyrwood/releases) provides
-Linux `tar.gz`, DEB, and RPM artifacts for `amd64` and `arm64`, plus
-`SHA256SUMS` (releases before `0.7.3` ship `checksums.txt` instead). After
-extracting the executable, install the service pair and accounts:
+Choose a Wyrwood product release with a bare version tag on the
+[GitHub releases](https://github.com/wyrd-company/wyrwood/releases) page
+(docs-only `wyrwood-docs@<version>` releases carry no archives or checksums).
+Each product release provides Linux `tar.gz`, DEB, and RPM artifacts for `amd64`
+and `arm64`, plus `SHA256SUMS` (product releases before `0.7.3` ship
+`checksums.txt` instead). After extracting the executable, install the service
+pair and accounts:
 
 ```bash
 sudo install -m 0755 wyrwood /usr/local/bin/wyrwood
