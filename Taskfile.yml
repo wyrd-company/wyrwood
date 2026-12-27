@@ -256,7 +256,11 @@ tasks:
   workflows:check:
     desc: Validate GitHub Actions workflows
     cmds:
-      - actionlint
+      # GitHub accepts concurrency.queue on the intentional-release workflows,
+      # which actionlint 1.7.12 does not recognize (rhysd/actionlint#654).
+      - >-
+          actionlint
+          -ignore 'unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"'
 
   check:
     desc: Run all repository checks

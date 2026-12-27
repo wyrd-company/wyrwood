@@ -1,0 +1,71 @@
+{
+  "targets": {
+    "github-release": {
+      "kind": "github-release",
+      "release_unit": "wyrwood",
+      "follows": [],
+      "consumer_path": {}
+    },
+    "ghcr": {
+      "kind": "ghcr",
+      "release_unit": "wyrwood",
+      "follows": [],
+      "consumer_path": {
+        "image": "wyrd-company/wyrwood",
+        "registry": "ghcr.io"
+      }
+    },
+    "linux-packages": {
+      "kind": "linux-packages",
+      "release_unit": "wyrwood",
+      "follows": [
+        "github-release"
+      ],
+      "consumer_path": {
+        "packages": ["wyrwood"],
+        "architectures": ["amd64","arm64"],
+        "apt": {
+          "component": "main",
+          "key": "https://repo.wyrd.foo/pubkey.asc",
+          "suite": "stable",
+          "url": "https://repo.wyrd.foo/apt"
+        },
+        "rpm": {
+          "repository_file": "https://repo.wyrd.foo/wyrd.repo"
+        }
+      }
+    }
+  },
+  "hooks": {
+    "product-page": {
+      "release_unit": "wyrwood",
+      "follows": [
+        "github-release",
+        "ghcr",
+        "linux-packages"
+      ],
+      "tag_input": "ref"
+    },
+    "docs": {
+      "release_unit": "wyrwood-docs",
+      "follows": [
+        "github-release",
+        "ghcr",
+        "linux-packages"
+      ],
+      "tag_input": "ref"
+    }
+  },
+  "environments": [],
+  "workflows": {
+    "built": "build.yml",
+    "smoked:github-release": "smoke.yml",
+    "smoked:ghcr": "smoke.yml",
+    "smoked:linux-packages": "smoke.yml",
+    "published:github-release": "publish-github-release.yml",
+    "published:ghcr": "publish-ghcr.yml",
+    "published:linux-packages": "publish-linux-packages.yml",
+    "ran:product-page": "publish-docs.yml",
+    "ran:docs": "publish-docs.yml"
+  }
+}

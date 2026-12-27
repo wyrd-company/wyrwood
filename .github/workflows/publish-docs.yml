@@ -6,18 +6,16 @@
 
 name: Publish to wyrd.foo
 
-# The docs publish for a delivered release: when the Release workflow succeeds
-# for a pushed code tag (so the GitHub Release the publisher reads exists), on
-# a push of a docs tag, and by manual run. The docs come from the tag, and a
-# plain push to main does not publish. The publisher computes every product
-# from the files at the ref, so a manual run re-publishes any existing tag.
 on:
-  workflow_run: # zizmor: ignore[dangerous-triggers]
-    workflows: [ Release ]
-    types: [ completed ]
-  push:
-    tags:
-      - "wyrwood-docs@*"
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+    secrets:
+      WYRD_TOOLS_DOCS_PUBLISHER_APP_ID:
+        required: true
+      WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY:
+        required: true
   workflow_dispatch:
     inputs:
       ref:
@@ -47,16 +45,10 @@ permissions:
 jobs:
   publish:
     name: Publish to wyrd.foo
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository)
     # ryl disable-line rule:line-length
     uses: wyrd-company/wyrd.foo/.github/workflows/publish-docs.yml@5b0c4d53299c778e83426e0946274ba715447f92 # 2.6.0
     with:
-      # A Release run's head branch is the code tag it ran for.
-      ref: ${{ inputs.ref || github.event.workflow_run.head_branch || github.ref_name }}
+      ref: ${{ inputs.ref || github.ref_name }}
       feature: ${{ inputs.feature || false }}
       feature-product: ${{ inputs.feature-product || '' }}
       feature-days: ${{ inputs.feature-days || '14' }}

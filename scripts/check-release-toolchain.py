@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GO_MOD = ROOT / "go.mod"
 TASKFILE = ROOT / "Taskfile.yml"
 WORKFLOWS = ROOT / ".github" / "workflows"
+BUILD_RELEASE_ACTION = ROOT / ".github" / "actions" / "build-release" / "action.yml"
 
 SUPPORTED_GORELEASER = {
     "v2.17.0": (1, 26, 4),
@@ -54,9 +55,10 @@ def module_go_version() -> tuple[int, int, int]:
 
 def workflow_step_blocks() -> list[tuple[Path, str]]:
     blocks: list[tuple[Path, str]] = []
-    for workflow in sorted(WORKFLOWS.iterdir()):
-        if workflow.suffix not in {".yml", ".yaml"}:
-            continue
+    files = sorted(w for w in WORKFLOWS.iterdir() if w.suffix in {".yml", ".yaml"})
+    if BUILD_RELEASE_ACTION.exists():
+        files.append(BUILD_RELEASE_ACTION)
+    for workflow in files:
         lines = workflow.read_text(encoding="utf-8").splitlines(keepends=True)
         for index, line in enumerate(lines):
             item = re.match(r"^(\s*)-\s+", line)
@@ -118,8 +120,8 @@ def goreleaser_contract() -> tuple[str, tuple[int, int, int]]:
 def validate_setup_go_steps() -> None:
     setup_steps = action_steps("actions/setup-go@")
 
-    if len(setup_steps) != 3:
-        raise ContractError(f"expected three hosted setup-go steps, found {len(setup_steps)}")
+    if len(setup_steps) != 2:
+        raise ContractError(f"expected two hosted setup-go steps, found {len(setup_steps)}")
 
     expected_use = f"uses: {SETUP_GO_ACTION}"
     for workflow, step in setup_steps:

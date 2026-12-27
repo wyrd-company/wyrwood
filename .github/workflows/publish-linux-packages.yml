@@ -1,0 +1,139 @@
+# Rendered by Intentional Release's release-chain template. Apply the template again to change it.
+name: Publish Linux packages
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: The release's version tag, at which the release's run runs.
+        required: true
+        type: string
+      staged:
+        description: The files build.yml staged and their SHA-256 digests.
+        required: true
+        type: string
+    secrets:
+      REPO_WYRD_FOO_PUBLISHER_APP_ID:
+        description: Credential for the Linux package submit action.
+        required: true
+      REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY:
+        description: Credential for the Linux package submit action.
+        required: true
+
+permissions: {}
+
+jobs:
+  download:
+    name: Download and verify the release files
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.files.outputs.version }}
+      staging-tag: ${{ steps.describe.outputs.staging-tag }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      consumer-path: ${{ steps.plan.outputs.consumer-path }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: describe
+        uses: ./.github/actions/intentional-release/describe
+        with:
+          release: ${{ inputs.release }}
+      - id: plan
+        name: Read the Linux packages plan
+        run: bash .github/actions/intentional-release/linux-packages/plan.sh
+      - id: files
+        name: Download the public release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.describe.outputs.staging-tag }}
+          TARGETS: ${{ steps.describe.outputs.targets }}
+          VERSIONS: ${{ steps.describe.outputs.versions }}
+          STAGED: ${{ inputs.staged }}
+        run: |
+          jq -e 'index("linux-packages") != null' <<<"$TARGETS" >/dev/null
+          unit="$(jq -er '.targets["linux-packages"].release_unit' .github/intentional/plan.json)"
+          version="$(jq -er --arg unit "$unit" '.[$unit]' <<<"$VERSIONS")"
+          bash .github/actions/intentional-release/publish/download.sh --archives "$TAG" "$RUNNER_TEMP/staged"
+          bash .github/actions/intentional-release/staged/check-files.sh "$RUNNER_TEMP/staged"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staged-linux-packages
+          path: ${{ runner.temp }}/staged/github-release/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  submit:
+    name: Submit and wait for the downloads
+    needs: download
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: staged-linux-packages
+          path: ${{ runner.temp }}/staged/github-release
+      - name: Check the submit action's secrets
+        env:
+          MISSING_REPO_WYRD_FOO_PUBLISHER_APP_ID: ${{ secrets.REPO_WYRD_FOO_PUBLISHER_APP_ID == '' }}
+          MISSING_REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY: ${{ secrets.REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY == '' }}
+        run: |
+          missing=0
+          if [[ "$MISSING_REPO_WYRD_FOO_PUBLISHER_APP_ID" == true ]]; then
+            echo "::error::Linux package submit secret REPO_WYRD_FOO_PUBLISHER_APP_ID is empty."
+            missing=1
+          fi
+          if [[ "$MISSING_REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY" == true ]]; then
+            echo "::error::Linux package submit secret REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY is empty."
+            missing=1
+          fi
+          exit "$missing"
+      - name: Submit the release files
+        uses: "wyrd-company/repo.wyrd.foo/.github/actions/submit-linux-packages@386939c7e8f4b000b1e73b5ad87176381d39c91b"
+        env:
+          REPO_WYRD_FOO_PUBLISHER_APP_ID: ${{ secrets.REPO_WYRD_FOO_PUBLISHER_APP_ID }}
+          REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY: ${{ secrets.REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY }}
+        with:
+          version: ${{ needs.download.outputs.version }}
+          release: ${{ needs.download.outputs.staging-tag }}
+          files-directory: ${{ runner.temp }}/staged/github-release
+          consumer-path: ${{ needs.download.outputs.consumer-path }}
+          dry-run: "false"
+      - name: Wait until the repositories serve the release
+        env:
+          VERSION: ${{ needs.download.outputs.version }}
+        run: bash .github/actions/intentional-release/linux-packages/wait.sh "$VERSION" "$RUNNER_TEMP/staged/github-release"
+
+  served:
+    name: Install and upgrade published Linux packages (${{ matrix.format }}, ${{ matrix.architecture }})
+    needs: [download, submit]
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.download.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: staged-linux-packages
+          path: ${{ runner.temp }}/staged/github-release
+      - name: Install from the package repository
+        env:
+          FORMAT: ${{ matrix.format }}
+          ARCHITECTURE: ${{ matrix.architecture }}
+          VERSION: ${{ needs.download.outputs.version }}
+          COMMANDS: "[\"wyrwood wyrwood version\"]"
+        run: bash .github/actions/intentional-release/linux-packages/install.sh served "$FORMAT" "$ARCHITECTURE" "$VERSION" "$RUNNER_TEMP/staged/github-release" "$COMMANDS"

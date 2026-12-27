@@ -1,0 +1,106 @@
+# Rendered by Intentional Release's release-chain template. Apply the template again to change it.
+# The release's run calls this to publish the GHCR container image, once every
+# smoke test has passed and any targets ghcr follows have published. It tags
+# the exact verified candidate digest without rebuilding, and succeeds only
+# once GHCR serves every release tag at that digest. To retry, re-run the
+# failed jobs of the release's run.
+name: Publish GHCR container image
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: The release's version tag, at which the release's run runs.
+        required: true
+        type: string
+      staged:
+        description: The files the build staged, by publish target, with their SHA-256 digests, as build.yml outputs them.
+        required: true
+        type: string
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Resolves the candidate image descriptor from GHCR and checks its digest
+  # against the build's staged files, so publish-github-release can exclude the
+  # internal descriptor from the public GitHub Release.
+  download:
+    name: Resolve the staged image descriptor
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      version: ${{ steps.files.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: describe
+        uses: ./.github/actions/intentional-release/describe
+        with:
+          release: ${{ inputs.release }}
+      - name: Log in to ghcr.io
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s\n' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - id: files
+        name: Resolve the staged image descriptor
+        env:
+          COMMIT: ${{ steps.describe.outputs.commit }}
+          VERSIONS: ${{ steps.describe.outputs.versions }}
+        run: |
+          plan=.github/intentional/plan.json
+          unit="$(jq -er '.targets.ghcr.release_unit' "$plan")"
+          image="ghcr.io/$(jq -er '.targets.ghcr.consumer_path.image' "$plan")"
+          version="$(jq -er --arg unit "$unit" '.[$unit]' <<<"$VERSIONS")"
+          bash .github/actions/intentional-release/builds/stage-image.sh --resolve "$image" "candidate-$COMMIT" "$RUNNER_TEMP/ghcr-image"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+      - name: Check the descriptor against the build's
+        env:
+          STAGED: ${{ inputs.staged }}
+        run: bash .github/actions/intentional-release/staged/check-files.sh "$RUNNER_TEMP/ghcr-image"
+      - name: Save the staged image descriptor
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staged-ghcr-image
+          path: ${{ runner.temp }}/ghcr-image/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+  publish:
+    name: Tag the verified image on GHCR
+    needs: download
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/intentional-release
+            .github/intentional
+            .intentional/release-model.json
+      - name: Download the staged image descriptor
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: staged-ghcr-image
+          path: ${{ runner.temp }}/ghcr-image
+      - name: Log in to ghcr.io
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s\n' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Promote the verified digest to release tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.download.outputs.version }}
+          FLOATING_TAGS: "true"
+        run: bash .github/actions/intentional-release/publish/ghcr.sh "$RUNNER_TEMP/ghcr-image/intentional-release-ghcr-image.json"

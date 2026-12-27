@@ -1,174 +1,217 @@
-# ---
-# relationships: {}
-# ---
-
+# Rendered by Intentional Release's release-chain template. Apply the template again to change it.
+#
+# One run of this workflow carries a release on the standalone chain, from its
+# build to its end. version.yml starts it at the version tag of the release
+# unit named first in the release's plan, so every workflow it calls comes from
+# the tagged commit. Each job calls one step's workflow, and the plan decides
+# which jobs the release runs. To retry a failed release, re-run the run's
+# failed jobs: only they and the jobs after them run again, with the build
+# that was tested. To give up on a release, run abandon.yml with its version
+# tag.
 name: Release
 
 on:
-  push:
-    tags:
-      - "[0-9]*.[0-9]*.[0-9]*"
   workflow_dispatch:
     inputs:
-      tag:
-        description: Release tag to build, such as 1.2.3
+      release:
+        description: The release's version tag, of the release unit named first in its plan. Run the workflow at that tag.
+        required: true
+        type: string
+      plan:
+        description: The release's plan, as JSON on one line, as version.yml passes it.
         required: true
         type: string
 
-permissions:
-  contents: read
-
-# The docs unit tags the same commit (wyrwood-docs@<version>), so the
-# release tag is passed explicitly: GoReleaser can pick either tag.
-env:
-  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-
+# One run of this workflow or of abandon.yml at a time, every re-run attempt
+# included. GitHub keeps up to 100 others waiting, in the order they arrived,
+# and cancels a new run beyond that.
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: intentional-release
   cancel-in-progress: false
+  queue: max
+
+permissions: {}
 
 jobs:
-  compatibility:
-    name: Prove package publisher compatibility
+  claim:
+    name: Claim the release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # Commit A must pin the reviewed inbox, allowlist, and package-stage contract.
-    # The non-SHA sentinel deliberately blocks every release until it is replaced.
-    env:
-      REPO_WYRD_FOO_PUBLISHER_COMMIT: a6963dc818e3c98bf31ff62544d333eacd91b67f
+    permissions:
+      contents: write # creates and deletes the release's claim, a custom ref
+    outputs:
+      claimed: ${{ steps.claim.outputs.claimed }}
+      tags: ${{ steps.claim.outputs.tags }}
     steps:
-      - name: Check out release commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
-          fetch-depth: 0
-
-      - name: Validate release and publisher pins
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ ! "$RELEASE_TAG" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          then
-          echo "Release tags must be bare stable SemVer values." >&2
-          exit 1
-          fi
-          if [[ ! "$REPO_WYRD_FOO_PUBLISHER_COMMIT" =~ ^[0-9a-f]{40}$ ]]
-          then
-          echo "Replace the repo.wyrd.foo publisher sentinel with Commit A before releasing." >&2
-          exit 1
-          fi
-
-      - name: Check out pinned package publisher contract
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: wyrd-company/repo.wyrd.foo
-          ref: ${{ env.REPO_WYRD_FOO_PUBLISHER_COMMIT }}
-          path: .repo-wyrd-foo-contract
           persist-credentials: false
+          sparse-checkout: .github/actions/intentional-release
+      - id: claim
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          PLAN: ${{ inputs.plan }}
+        run: bash .github/actions/intentional-release/release/claim.sh "$RELEASE" "$PLAN"
 
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "26"
+  build:
+    needs: claim
+    if: needs.claim.outputs.claimed == 'true'
+    permissions:
+      contents: write # stages the files on the draft GitHub Release
+      id-token: write # attests the staged files' build provenance in a public repository
+      attestations: write
+      packages: write # pushes candidate images and OCI build provenance to GHCR
+    uses: ./.github/workflows/build.yml
+    with:
+      release: ${{ inputs.release }}
 
-      - name: Enable pnpm through Corepack
-        working-directory: internal/web/frontend
-        run: |
-          npm install --global corepack
-          corepack enable
+  smoke-github-release:
+    needs: [claim, build]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['github-release'].kind == 'github-release'
+    permissions:
+      contents: write # GitHub lists draft releases only to callers with push access.
+      packages: read # pulls candidate container images from GHCR for smoke testing.
+    uses: ./.github/workflows/smoke.yml
+    with:
+      release: ${{ inputs.release }}
+      step: "smoked:github-release"
+      staged: ${{ needs.build.outputs.staged }}
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: go.mod
-          cache: true
+  smoke-ghcr:
+    needs: [claim, build]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['ghcr'].kind == 'ghcr'
+    permissions:
+      contents: write # GitHub lists draft releases only to callers with push access.
+      packages: read # pulls candidate container images from GHCR for smoke testing.
+    uses: ./.github/workflows/smoke.yml
+    with:
+      release: ${{ inputs.release }}
+      step: "smoked:ghcr"
+      staged: ${{ needs.build.outputs.staged }}
 
-      - name: Install package inspectors
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends rpm
+  smoke-linux-packages:
+    needs: [claim, build]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['linux-packages'].kind == 'linux-packages'
+    permissions:
+      contents: write # GitHub lists draft releases only to callers with push access.
+      packages: read # pulls candidate container images from GHCR for smoke testing.
+    uses: ./.github/workflows/smoke.yml
+    with:
+      release: ${{ inputs.release }}
+      step: "smoked:linux-packages"
+      staged: ${{ needs.build.outputs.staged }}
 
-      - name: Build and stage through the publisher contract
-        shell: bash
-        run: >-
-          go run github.com/go-task/task/v3/cmd/task@v3.52.0
-          release:compatibility
-          PUBLISHER_ROOT=.repo-wyrd-foo-contract
-          PUBLISHER_COMMIT="$REPO_WYRD_FOO_PUBLISHER_COMMIT"
-          RELEASE_VERSION="$RELEASE_TAG"
-          RELEASE_COMMIT="$(git rev-list -n 1 "refs/tags/$RELEASE_TAG")"
-
-  release:
-    name: Build and publish release
-    needs: compatibility
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  publish-github-release:
+    needs: [claim, build, smoke-github-release, smoke-ghcr, smoke-linux-packages]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['github-release'].kind == 'github-release'
     permissions:
       contents: write
+    uses: ./.github/workflows/publish-github-release.yml
+    with:
+      release: ${{ inputs.release }}
+      staged: ${{ needs.build.outputs.staged }}
+
+  publish-ghcr:
+    needs: [claim, build, smoke-github-release, smoke-ghcr, smoke-linux-packages]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['ghcr'].kind == 'ghcr'
+    permissions:
+      contents: write
+      packages: write # tags the verified container digest on GHCR
+    uses: ./.github/workflows/publish-ghcr.yml
+    with:
+      release: ${{ inputs.release }}
+      staged: ${{ needs.build.outputs.staged }}
+
+  publish-linux-packages:
+    needs: [claim, build, smoke-github-release, smoke-ghcr, smoke-linux-packages, publish-github-release]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['linux-packages'].kind == 'linux-packages'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-linux-packages.yml
+    with:
+      release: ${{ inputs.release }}
+      staged: ${{ needs.build.outputs.staged }}
+    secrets:
+      REPO_WYRD_FOO_PUBLISHER_APP_ID: ${{ secrets.REPO_WYRD_FOO_PUBLISHER_APP_ID }}
+      REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY: ${{ secrets.REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY }}
+
+  hook-product-page:
+    needs: [claim, build, smoke-github-release, smoke-ghcr, smoke-linux-packages, publish-github-release, publish-ghcr, publish-linux-packages]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).hooks['product-page'].release_unit == 'wyrwood'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-docs.yml
+    with:
+      "ref": ${{ fromJSON(needs.claim.outputs.tags)['wyrwood'] }}
+    secrets:
+      WYRD_TOOLS_DOCS_PUBLISHER_APP_ID: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_APP_ID }}
+      WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY }}
+
+  hook-docs:
+    needs: [claim, build, smoke-github-release, smoke-ghcr, smoke-linux-packages, publish-github-release, publish-ghcr, publish-linux-packages]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).hooks['docs'].release_unit == 'wyrwood-docs'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-docs.yml
+    with:
+      "ref": ${{ fromJSON(needs.claim.outputs.tags)['wyrwood-docs'] }}
+    secrets:
+      WYRD_TOOLS_DOCS_PUBLISHER_APP_ID: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_APP_ID }}
+      WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY }}
+
+  publish-notes:
+    name: Publish the GitHub Release
+    needs: [claim, build, smoke-github-release, smoke-ghcr, smoke-linux-packages, publish-github-release, publish-ghcr, publish-linux-packages, hook-product-page, hook-docs]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      !fromJSON(inputs.plan).targets['github-release']
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # publishes the GitHub Release and removes staged files by default
     steps:
-      - name: Check out release commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
-          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: .github/actions/intentional-release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          PLAN: ${{ inputs.plan }}
+          STAGED: ${{ needs.build.outputs.staged }}
+        run: bash .github/actions/intentional-release/staged/publish-notes.sh "$RELEASE"
 
-      - name: Validate stable release tag
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ ! "$RELEASE_TAG" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          then
-          echo "Release tags must be bare stable SemVer values." >&2
-          exit 1
-          fi
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+  end:
+    name: End the release
+    needs: [claim, build, smoke-github-release, smoke-ghcr, smoke-linux-packages, publish-github-release, publish-ghcr, publish-linux-packages, hook-product-page, hook-docs, publish-notes]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # deletes the in-flight mark and the release's claim
+      actions: write # starts version.yml for the next release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: "26"
-
-      - name: Enable pnpm through Corepack
-        working-directory: internal/web/frontend
-        run: |
-          npm install --global corepack
-          corepack enable
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Validate repository
-        run: go run github.com/go-task/task/v3/cmd/task@v3.52.0 release:ci
-
-      - name: Build and publish GitHub release
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
-        with:
-          distribution: goreleaser
-          version: v2.20.6
-          args: release --clean
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GORELEASER_CURRENT_TAG: ${{ env.RELEASE_TAG }}
-
-      - name: Create package repository handoff
-        shell: bash
-        env:
-          RELEASE_VERSION: ${{ env.RELEASE_TAG }}
-        run: |
-          set -euo pipefail
-          commit="$(git rev-list -n 1 "refs/tags/$RELEASE_VERSION")"
-          scripts/create-release-manifest.py \
-          --artifacts-dir dist \
-          --version "$RELEASE_VERSION" \
-          --commit "$commit" \
-          --output dist/release-manifest.json
-
-      - name: Preserve package repository handoff
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: package-release-manifest
-          path: dist/release-manifest.json
-          if-no-files-found: error
-          retention-days: 90
+          persist-credentials: false
+          sparse-checkout: .github/actions/intentional-release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: bash .github/actions/intentional-release/release/end.sh "$RELEASE" "$DEFAULT_BRANCH"
