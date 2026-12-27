@@ -134,17 +134,21 @@ docs:screenshots`, the real demo stack, and the freshness check run by
 Intentional is the only version and release mechanism. Record user-visible
 changes with `intentional add`. After `CI` passes on `main`, the `Version`
 workflow (`.github/workflows/version.yml`) applies pending intents, commits the
-version bump on `main`, pushes the bare SemVer release tags with the
+version bump on `main`, pushes the release tags (`<version>` for `wyrwood`,
+`wyrwood-docs@<version>` for docs-only cuts) with the
 `intentional-release/in-flight` mark, and dispatches `Release`
 (`.github/workflows/release.yml`) with its `release` tag and JSON `plan`
 inputs.
 
-`Release` builds and stages the Linux archives, DEB and RPM packages,
-`SHA256SUMS`, and candidate container image, runs the smoke tests (including
-the Linux package submission dry-run), and then publishes the GitHub release,
-the controller image at `ghcr.io/wyrd-company/wyrwood`, and the Linux packages
-(APT, RPM, and `wyrwood-bin` on the AUR) through `repo.wyrd.foo`. Package
-submission uses these product-repository secrets:
+For `wyrwood` releases, `Release` builds and stages the Linux archives, DEB
+and RPM packages, `SHA256SUMS`, and candidate container image, runs the smoke
+tests (including the Linux package submission dry-run for stable releases),
+and then publishes the GitHub release, the controller image at
+`ghcr.io/wyrd-company/wyrwood`, and — for stable releases — the Linux packages
+(APT, RPM, and `wyrwood-bin` on the AUR) through `repo.wyrd.foo`. A docs-only
+`wyrwood-docs@<version>` cut skips product archives, images, and packages and
+runs only the `docs` publish hook. Package submission uses these
+product-repository secrets:
 
 - `REPO_WYRD_FOO_PUBLISHER_APP_ID`
 - `REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY`
@@ -158,16 +162,19 @@ dispatched manually with `tag`.
 
 To retry a failed release, re-run the failed jobs on that `Release` workflow
 run so only the failed jobs and their dependents run again against the tested
-build. To give up on an in-flight release and clear the in-flight mark, run
-`Abandon` (`.github/workflows/abandon.yml`) with the release's version tag.
+build; if `Version` fails before dispatching `Release`, re-run the failed jobs
+on that `Version` run instead. To give up on an in-flight release and clear
+the in-flight mark, run `Abandon release` (`.github/workflows/abandon.yml`) on
+`main` with the release's version tag in the `release` input.
 
 The `Publish to wyrd.foo` workflow (`.github/workflows/publish-docs.yml`)
 publishes `docs/user/` through the `wyrd.foo` reusable workflow. `Release`
-calls it as a release hook for both `wyrwood` (`product-page`) and
-`wyrwood-docs` (`docs`) after the GitHub release, GHCR image, and Linux
-packages publish. A plain push to `main` does not publish. To publish an
-existing tag or commit again, dispatch it with that `ref`. Documentation
-publishing uses these separate secrets:
+calls it as a release hook for `wyrwood` (`product-page`, after the GitHub
+release, GHCR image, and — on stable releases — Linux packages publish) and
+for `wyrwood-docs` (`docs`, with no product artifact dependencies). A plain
+push to `main` does not publish. To publish an existing tag or commit again,
+dispatch it with that `ref`. Documentation publishing uses these separate
+secrets:
 
 - `WYRD_TOOLS_DOCS_PUBLISHER_APP_ID`
 - `WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY`
