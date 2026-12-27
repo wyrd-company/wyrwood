@@ -2,10 +2,11 @@
 # relationships: {}
 # ---
 
+# Prose is never hard-wrapped: each paragraph, list item and block quote is one
+# line, and editors wrap it for the reader. `rumdl fmt` joins wrapped lines.
 [global]
 exclude = [".intentional/intents"]
 
-# Normalize wrapped prose without imposing a line length.
 [MD013]
 line-length = 0
 reflow = true

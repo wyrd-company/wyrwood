@@ -38,6 +38,8 @@ task test:go -- ./operator -run Test
 
 Set `WYRWOOD_BAO` to an OpenBao binary and `WYRWOOD_TEST_IMAGE` to a local container image to enable the integration cases that use them. The local test suite allows missing prerequisites. CI runs the repository checks with `task ci`, which requires both and runs uncached, verbose tests. Use `task lint` to check without rewriting files and `task format` to apply the formatters.
 
+For changes to host permissions or packaging, run `task test:engine-proxy:root`. It uses passwordless `sudo` to exercise separate Linux users. Run `task test:integration:linux` as root for the real Docker, OpenBao, dev container, and SSH integration gate. Run `task test:integration:boot` as root to check boot recovery. Use a disposable Linux host for these gates. The boot gate restarts Docker Engine and stops its containers.
+
 ## Releases
 
 Install the [Intentional CLI](https://intentional.foo/docs/cli/install/), then record a user-visible change with `task intent:add -- --release-unit wyrwood:patch --message "Describe the change"`. Target the `wyrwood` release unit for product changes and `wyrwood-docs` for changes to the published user documentation. The [Intentional Release chain](https://intentional.foo/docs/release/release-chain/) explains how intents are cut on `main` and how the tested artifacts are published. For retries and abandonment, see [Recover a standalone release](https://intentional.foo/docs/release/recover-standalone/). The release-chain workflow and action files are managed by [Toha](.toha.json).

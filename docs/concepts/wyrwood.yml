@@ -23,13 +23,13 @@ properties:
       One daemon per host, delivered as an operating-system package, that holds an SSH key for the controller, read access to the Docker engine, and the per-container OpenBao tokens it obtained from the controller.
   policy:
     >-
-      A named document on the controller that pairs an OpenBao policy with a container contract. The OpenBao policy names the secrets a container may read and the keys it may sign with. The contract names the mounts, environment values, and access group the container must have, and how the agent enforces them.
+      A named document on the controller that defines OpenBao access rules, the SSH identities offered through the SSH agent socket, and reusable container requirements. The contract names the consumer directory mount target and environment variables.
   binding:
     >-
-      The association between one policy and one container key. A container key is the most stable identity the engine offers for a container, tried in order: devcontainer identity labels, compose project and service labels, container name.
+      The association of one or more selected policies with one container key on one agent. The binding owns the access group, token lifetimes, and enforcement settings. The controller composes the selected policies into the binding’s effective policy.
   consumer-directory:
     >-
-      A host directory owned by the agent and named after the container. It is bind mounted into the container and holds that container's sockets. The directory is the security principal: every process that can reach it shares the bound policy's authority.
+      A host directory owned by the agent. It uses the directory name set on the binding or the container name. It is bind mounted into the container and holds that container's sockets. The directory is the security principal: every process that can reach it shares the bound policy's authority.
   vault-socket:
     >-
       An HTTP endpoint over a Unix socket in the consumer directory that speaks the OpenBao API. The agent replaces whatever credential the client sends with the container's own token before forwarding.
@@ -48,13 +48,13 @@ features:
       Watches the Docker engine and reports every container to the controller with its candidate keys and labels.
   bind-policy:
     >-
-      Lets an operator attach a policy to a reported container in the web interface, by the most stable key the container offers.
+      Lets an operator attach one or more policies to a container key in the web interface.
   issue-container-credentials:
     >-
       Creates one OpenBao AppRole per binding, hands the agent its role and a wrapped secret on request, and never exposes either to the container.
   enforce-contract:
     >-
-      Validates a bound container against its contract and reports the result. When the policy opts in, recreates the container once with the contract applied at the moment the binding is made.
+      Validates a bound container against its contract and reports the result. When the binding opts in, recreates the container once with the effective contract applied at the moment the binding is made.
   proxy-openbao:
     >-
       Serves the OpenBao API over the container's vault socket with the container's token substituted on every request.

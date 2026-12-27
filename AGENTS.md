@@ -18,9 +18,9 @@ Wyrwood delivers OpenBao-backed secrets and signing to Docker containers through
 - [Agent](docs/terms/agent.yml) applies bindings on one Docker host.
 - [Operator](docs/terms/operator.yml) administers a Wyrwood site.
 - [Operator key](docs/terms/operator-key.yml) gives a program scoped administration access.
-- [Policy](docs/terms/policy.yml) pairs OpenBao access with a container contract.
-- [Container contract](docs/terms/container-contract.yml) describes requirements that the agent checks or enforces.
-- [Binding](docs/terms/binding.yml) associates a policy with a container key on an agent.
+- [Policy](docs/terms/policy.yml) defines OpenBao access, offered SSH identities, and container requirements.
+- [Container contract](docs/terms/container-contract.yml) describes the required mount target and environment variables.
+- [Binding](docs/terms/binding.yml) attaches one or more policies and their binding settings to a container key on an agent.
 - [Container key](docs/terms/container-key.yml) selects a container across recreation.
 - [Consumer directory](docs/terms/consumer-directory.yml) exposes the bound sockets inside a container.
 

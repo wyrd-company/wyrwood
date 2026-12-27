@@ -3,6 +3,10 @@
 #   supports: Taskfile
 # ---
 
+# ryl lints and formats YAML, including Markdown front matter and fenced YAML
+# blocks. `ryl format` joins wrapped prose strings so editors can wrap them for
+# the reader. There is no line-length rule.
+
 # The release-chain template, Intentional, pnpm, and docgen own these files.
 exclude = [
   ".intentional/intents/**",

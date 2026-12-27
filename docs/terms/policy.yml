@@ -1,3 +1,3 @@
 $schema: https://refinery.systems/ontology/term
 title: Policy
-description: The named pairing of an OpenBao access policy with a container contract.
+description: A named document defining OpenBao access rules, offered SSH identities, and reusable container requirements.
