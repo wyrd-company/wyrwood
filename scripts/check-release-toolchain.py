@@ -120,8 +120,11 @@ def goreleaser_contract() -> tuple[str, tuple[int, int, int]]:
 def validate_setup_go_steps() -> None:
     setup_steps = action_steps("actions/setup-go@")
 
-    if len(setup_steps) != 2:
-        raise ContractError(f"expected two hosted setup-go steps, found {len(setup_steps)}")
+    required = {WORKFLOWS / "ci.yml", BUILD_RELEASE_ACTION}
+    found = {workflow for workflow, _ in setup_steps}
+    missing = sorted(str(workflow.relative_to(ROOT)) for workflow in required - found)
+    if missing:
+        raise ContractError(f"expected hosted setup-go in: {', '.join(missing)}")
 
     expected_use = f"uses: {SETUP_GO_ACTION}"
     for workflow, step in setup_steps:

@@ -46,10 +46,8 @@ jobs:
         run: |
           set -euo pipefail
           go install github.com/go-task/task/v3/cmd/task@v3.52.0
-          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          python3 -m venv "$RUNNER_TEMP/ci-linters"
-          "$RUNNER_TEMP/ci-linters/bin/pip" install -r .github/requirements-ci.txt
-          echo "$RUNNER_TEMP/ci-linters/bin" >> "$GITHUB_PATH"
+          task setup:checks
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Install OpenBao
         shell: bash
@@ -97,10 +95,14 @@ jobs:
       - name: Install Corepack
         run: npm install --global corepack
 
-      # The same command as `task docs:publisher`. It reads the publisher pin
-      # from publish-docs.yml and needs no token, secret, or release tag.
+      - name: Set up Go for Task
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
       - name: Check docs.yml with the pinned publisher
-        run: python3 scripts/check-docs-publisher.py
+        run: go run github.com/go-task/task/v3/cmd/task@v3.52.0 docs:publisher
 
   image:
     name: Controller image
@@ -111,9 +113,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Go for Task
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
       - name: Build the image and run its executable
-        shell: bash
-        run: |
-          set -euo pipefail
-          docker buildx build --platform linux/amd64 --build-arg VERSION=ci --tag wyrwood-ci:image --load .
-          docker run --rm --entrypoint /usr/bin/wyrwood wyrwood-ci:image version
+        run: go run github.com/go-task/task/v3/cmd/task@v3.52.0 image:check

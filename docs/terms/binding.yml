@@ -1,0 +1,3 @@
+$schema: https://refinery.systems/ontology/term
+title: Binding
+description: The association between a policy and a stable container key on an agent.

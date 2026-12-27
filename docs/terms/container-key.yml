@@ -1,0 +1,3 @@
+$schema: https://refinery.systems/ontology/term
+title: Container key
+description: The stable selection for a container, derived from dev container labels, Compose project and service labels, or the container name.

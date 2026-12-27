@@ -1,0 +1,3 @@
+$schema: https://refinery.systems/ontology/term
+title: Consumer directory
+description: The agent-owned host directory mounted into a bound container to expose its OpenBao and SSH agent sockets.
