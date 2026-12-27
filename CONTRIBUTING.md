@@ -40,7 +40,7 @@ Set `WYRWOOD_BAO` to an OpenBao binary and `WYRWOOD_TEST_IMAGE` to a local conta
 
 ## Releases
 
-Record a user-visible change with `task intent:add -- --release-unit wyrwood:patch --message "Describe the change"`. Target the `wyrwood` release unit for product changes and `wyrwood-docs` for changes to the published user documentation. The [Intentional Release chain](https://intentional.foo/docs/release/release-chain/) explains how intents are cut on `main`, how the tested artifacts are published, and how to retry or abandon a release. The release-chain workflow and action files are managed by [Toha](.toha.json).
+Install the [Intentional CLI](https://intentional.foo/docs/cli/install/), then record a user-visible change with `task intent:add -- --release-unit wyrwood:patch --message "Describe the change"`. Target the `wyrwood` release unit for product changes and `wyrwood-docs` for changes to the published user documentation. The [Intentional Release chain](https://intentional.foo/docs/release/release-chain/) explains how intents are cut on `main`, how the tested artifacts are published, and how to retry or abandon a release. The release-chain workflow and action files are managed by [Toha](.toha.json).
 
 Product releases use a bare SemVer tag and publish GitHub release artifacts and the controller image at `ghcr.io/wyrd-company/wyrwood`. Stable product releases also send APT, RPM, and `wyrwood-bin` AUR packages to `repo.wyrd.foo`. Package submission uses the repository secrets `REPO_WYRD_FOO_PUBLISHER_APP_ID` and `REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY`.
 
