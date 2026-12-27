@@ -11,7 +11,7 @@ Open a clone of the repository in its [development container](.devcontainer/devc
 For a native setup, install the Go version declared in [`go.mod`](go.mod), Node.js 26, npm, Python 3 with `venv`, and Docker with Buildx. Put `$(go env GOPATH)/bin` and `$HOME/.local/bin` on your `PATH` before running setup.
 
 ```sh
-go run github.com/go-task/task/v3/cmd/task@v3.52.0 setup
+go run github.com/go-task/task/v3/cmd/task@v3.55.0 setup
 ```
 
 Corepack selects the version of pnpm pinned in the [frontend package](internal/web/frontend/package.json). The production build embeds the generated frontend in the executable. `task dev CONTROLLER_CONFIG=/absolute/path/to/controller.yml` rebuilds and restarts a local controller as Go or frontend sources change. Use a controller configuration pointed at development OpenBao and OIDC services.

@@ -18,5 +18,5 @@
   "remoteEnv": {
     "PATH": "/home/vscode/.local/bin:${containerEnv:PATH}"
   },
-  "postCreateCommand": "go run github.com/go-task/task/v3/cmd/task@v3.52.0 setup"
+  "postCreateCommand": "go run github.com/go-task/task/v3/cmd/task@v3.55.0 setup"
 }

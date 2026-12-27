@@ -45,7 +45,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          go install github.com/go-task/task/v3/cmd/task@v3.52.0
+          go install github.com/go-task/task/v3/cmd/task@v3.55.0
           task setup:checks
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
@@ -102,7 +102,7 @@ jobs:
           cache: false
 
       - name: Check docs.yml with the pinned publisher
-        run: go run github.com/go-task/task/v3/cmd/task@v3.52.0 docs:publisher
+        run: go run github.com/go-task/task/v3/cmd/task@v3.55.0 docs:publisher
 
   image:
     name: Controller image
@@ -120,4 +120,4 @@ jobs:
           cache: false
 
       - name: Build the image and run its executable
-        run: go run github.com/go-task/task/v3/cmd/task@v3.52.0 image:check
+        run: go run github.com/go-task/task/v3/cmd/task@v3.55.0 image:check

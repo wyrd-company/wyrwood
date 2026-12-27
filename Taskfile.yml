@@ -13,7 +13,7 @@ tasks:
   setup:
     desc: Install contributor tools and Git hooks
     cmds:
-      - go install github.com/go-task/task/v3/cmd/task@v3.52.0
+      - go install github.com/go-task/task/v3/cmd/task@v3.55.0
       - go install github.com/evilmartians/lefthook/v2@v2.3.3
       - task: setup:checks
       - npm install --prefix "$HOME/.local/share/wyrwood/npm" corepack@0.37.0
