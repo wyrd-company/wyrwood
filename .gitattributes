@@ -1,1 +1,41 @@
+# Store text with LF line endings in the repository.
+* text=auto
+
+# Scripts keep LF on every platform, or they fail to run.
+*.sh text eol=lf
 .intentional/release-model.json text eol=lf
+
+# Generated output and lockfiles are written by tools. Marking them collapses
+# them in pull request diffs, so nobody reviews them as if they were written by
+# hand.
+.devcontainer/devcontainer-lock.json linguist-generated=true
+internal/web/frontend/pnpm-lock.yaml linguist-generated=true
+go.sum linguist-generated=true
+docs/user/schemas/** linguist-generated=true
+CHANGELOG.md linguist-generated=true
+docs/user/CHANGELOG.md linguist-generated=true
+docs/user/agent-controller-protocol-reference.md linguist-generated=true
+docs/user/cli-reference.md linguist-generated=true
+docs/user/configuration.md linguist-generated=true
+docs/user/operational-events-reference.md linguist-generated=true
+docs/user/operator-go-reference.md linguist-generated=true
+docs/user/policy-reference.md linguist-generated=true
+.github/actions/intentional-release/** linguist-generated=true
+.github/actions/intentional/action.yml linguist-generated=true
+.github/intentional/plan.json linguist-generated=true
+.github/intentional/renovate.json linguist-generated=true
+.github/workflows/abandon.yml linguist-generated=true
+.github/workflows/build.yml linguist-generated=true
+.github/workflows/publish-ghcr.yml linguist-generated=true
+.github/workflows/publish-github-release.yml linguist-generated=true
+.github/workflows/publish-linux-packages.yml linguist-generated=true
+.github/workflows/rehearse.yml linguist-generated=true
+.github/workflows/release.yml linguist-generated=true
+.github/workflows/smoke.yml linguist-generated=true
+.github/workflows/version.yml linguist-generated=true
+
+# Binary files are never diffed or converted.
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary

@@ -10,6 +10,26 @@ tasks:
     cmds:
       - task --list
 
+  setup:
+    desc: Install contributor tools and Git hooks
+    cmds:
+      - go install github.com/go-task/task/v3/cmd/task@v3.52.0
+      - go install github.com/evilmartians/lefthook/v2@v2.3.3
+      - task: setup:checks
+      - npm install --prefix "$HOME/.local/share/wyrwood/npm" corepack@0.37.0
+      - ln -sf "$HOME/.local/share/wyrwood/npm/node_modules/.bin/corepack" "$HOME/.local/bin/corepack"
+      - '"$(go env GOPATH)/bin/lefthook" install'
+
+  setup:checks:
+    desc: Install the pinned Go, Markdown, and YAML check tools
+    cmds:
+      - go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - mkdir -p "$HOME/.local/bin"
+      - python3 -m venv "$HOME/.local/share/wyrwood/check-tools"
+      - '"$HOME/.local/share/wyrwood/check-tools/bin/pip" install -r .github/requirements-ci.txt'
+      - ln -sf "$HOME/.local/share/wyrwood/check-tools/bin/rumdl" "$HOME/.local/bin/rumdl"
+      - ln -sf "$HOME/.local/share/wyrwood/check-tools/bin/ryl" "$HOME/.local/bin/ryl"
+
   frontend:install:
     run: once
     desc: Install the locked frontend dependencies
@@ -26,7 +46,7 @@ tasks:
     run: once
     desc: Build the React interface for embedding in the Go binary
     dir: internal/web/frontend
-    deps: [ frontend:install ]
+    deps: [frontend:install]
     sources:
       - src/**/*
       - public/**/*
@@ -43,44 +63,101 @@ tasks:
 
   frontend:check:
     desc: Type-check, format-check, and test the React interface
-    dir: internal/web/frontend
-    deps: [ frontend:install ]
     cmds:
-      - corepack pnpm run check
+      - task: frontend:lint
+      - task: frontend:test
+
+  frontend:lint:
+    desc: Type-check and format-check the React interface
+    dir: internal/web/frontend
+    deps: [frontend:install]
+    cmds:
+      - corepack pnpm exec tsc --noEmit
+      - corepack pnpm exec prettier --check .
+
+  frontend:format:
+    desc: Format the React interface
+    dir: internal/web/frontend
+    deps: [frontend:install]
+    cmds:
+      - corepack pnpm run format
 
   frontend:test:build:
     desc: Build the React renderer used by the Go workflow tests
     dir: internal/web/frontend
-    deps: [ frontend:install ]
+    deps: [frontend:install]
     cmds:
       - corepack pnpm run build:test
 
   frontend:test:
     desc: Test the React interface
     dir: internal/web/frontend
-    deps: [ frontend:install ]
+    deps: [frontend:install]
     cmds:
       - corepack pnpm run test
 
   format:
-    desc: Format Go source files
+    desc: Format Go, React, Markdown, and YAML files
     cmds:
       - gofmt -w .
+      - task: frontend:format
+      - rumdl fmt .
+      - ryl format .
 
   format:check:
     desc: Check Go source formatting
     cmds:
       - test -z "$(gofmt -l .)"
 
+  lint:
+    desc: Check source, documentation, and formatting without rewriting files
+    deps:
+      - frontend:lint
+      - docs:lint
+      - format:check
+      - scripts:check
+      - vet
+      - workflows:check
+
+  lint:commit-msg:
+    desc: Check the Conventional Commit header in a message file
+    cmds:
+      - python3 scripts/check-commit-message.py {{.CLI_ARGS}}
+
   test:
-    desc: Run the Go and React test suites
-    deps: [ frontend:build, frontend:test:build, frontend:test ]
+    desc: Run the Go, React, and Python test suites
+    deps:
+      - frontend:build
+      - frontend:test:build
+      - frontend:test
+      - test:ci-runner
+      - test:docs-media
+      - test:docs-publisher
+      - test:release-manifest
+    cmds:
+      - task: '{{default "test:go:all" .GO_TEST_TASK}}'
+
+  test:go:all:
+    internal: true
     cmds:
       - go test ./...
 
+  test:go:
+    desc: Run a focused Go test with the supplied Go test arguments
+    cmds:
+      - task: frontend:build
+      - task: frontend:test:build
+      - go test {{.CLI_ARGS}}
+
   test:ci:
-    desc: Run uncached tests and reject missing integration prerequisites
-    deps: [ frontend:build, frontend:test:build, frontend:test ]
+    desc: Run uncached Go tests and reject missing integration prerequisites
+    cmds:
+      - task: test
+        vars:
+          GO_TEST_TASK: test:go:ci
+
+  test:go:ci:
+    internal: true
     cmds:
       - bash scripts/test-ci.sh
 
@@ -92,7 +169,7 @@ tasks:
   ci:
     desc: Run all checks and require OpenBao and real-engine tests to execute
     cmds:
-      - task: check
+      - task: check:repository
         vars:
           TEST_TASK: test:ci
 
@@ -113,17 +190,15 @@ tasks:
 
   test:integration:linux:
     desc: >-
-      Run the real Linux integration gate as root with Docker Engine, bao,
-      the devcontainer CLI, and sshd (WYRWOOD_GATE_IMAGE overrides the image)
-    deps: [ frontend:build ]
+      Run the real Linux integration gate as root with Docker Engine, bao, the devcontainer CLI, and sshd (WYRWOOD_GATE_IMAGE overrides the image)
+    deps: [frontend:build]
     cmds:
       - go test -count=1 -tags=integration ./internal/integration
 
   test:integration:boot:
     desc: >-
-      Run the boot gate as root on a disposable host: it restarts Docker Engine
-      with systemctl and stops every container on the host
-    deps: [ frontend:build ]
+      Run the boot gate as root on a disposable host: it restarts Docker Engine with systemctl and stops every container on the host
+    deps: [frontend:build]
     env:
       WYRWOOD_GATE_RESTART_ENGINE: "1"
     cmds:
@@ -131,7 +206,7 @@ tasks:
 
   vet:
     desc: Run Go static analysis
-    deps: [ frontend:build ]
+    deps: [frontend:build]
     cmds:
       - go vet ./...
 
@@ -141,12 +216,11 @@ tasks:
       - bash -n scripts/*.sh
       - python3 -m py_compile scripts/*.py
       - python3 scripts/check-release-toolchain.py
-      - cd scripts && ./check-publishing-secret-contract.sh
+      - scripts/check-publishing-secret-contract.sh
 
   demo:
     desc: >-
-      Record docs/user/assets/demo.gif and the web interface screenshots
-      (needs Docker Engine, sudo, agent-browser, vhs, ffmpeg, and gifsicle)
+      Record docs/user/assets/demo.gif and the web interface screenshots (needs Docker Engine, sudo, agent-browser, vhs, ffmpeg, and gifsicle)
     cmds:
       - docs/demo/record.sh
 
@@ -168,21 +242,30 @@ tasks:
   docs:media:check:
     desc: Check screenshot freshness and local user documentation links
     cmds:
-      - python3 -m unittest discover -s docs/demo -p 'test_*.py'
+      - task: test:docs-media
       - python3 docs/demo/check.py
 
+  test:docs-media:
+    desc: Test the documentation link and screenshot checker
+    run: once
+    cmds:
+      - python3 -m unittest discover -s docs/demo -p 'test_*.py'
+
   docs:check:
-    desc: Lint repository artifacts
+    desc: Check documentation, generated references, and screenshots
+    deps: [docs:lint, docs:media:check]
+
+  docs:lint:
+    desc: Lint Markdown and YAML and check generated references
     cmds:
       - task: docs:generate:check
-      - task: docs:media:check
       - rumdl check .
-      - ryl check . --markdown
+      - ryl check . --exclude ""
+      - ryl format --check .
 
   docs:publisher:
     desc: >-
-      Check docs/user/docs.yml with the wyrd.foo publisher pinned in
-      publish-docs.yml (needs network, Node.js, and Corepack)
+      Check docs/user/docs.yml with the wyrd.foo publisher pinned in publish-docs.yml (needs network, Node.js, and Corepack)
     cmds:
       - python3 scripts/check-docs-publisher.py
 
@@ -193,9 +276,47 @@ tasks:
 
   build:
     desc: Build the Wyrwood executable
-    deps: [ frontend:build ]
+    deps: [frontend:build]
     cmds:
       - go build ./cmd/wyrwood
+
+  dev:
+    desc: Run a local controller, rebuilding when source files change
+    watch: true
+    method: none
+    requires:
+      vars: [CONTROLLER_CONFIG]
+    env:
+      WYRWOOD_DEV_CONFIG: '{{.CONTROLLER_CONFIG}}'
+    sources:
+      - cmd/**/*.go
+      - internal/**/*.go
+      - operator/**/*.go
+      - go.mod
+      - go.sum
+      - internal/web/frontend/src/**/*
+      - internal/web/frontend/public/**/*
+      - internal/web/frontend/index.html
+      - internal/web/frontend/package.json
+      - internal/web/frontend/pnpm-lock.yaml
+      - internal/web/frontend/tsconfig.json
+      - internal/web/frontend/vite.config.ts
+    cmds:
+      # Each watch run starts a fresh Task process so build's run-once
+      # frontend dependencies can run again after an edit.
+      - task build
+      - ./wyrwood controller serve --config "$WYRWOOD_DEV_CONFIG"
+
+  image:check:
+    desc: Build the local controller image and run its executable
+    cmds:
+      - docker buildx build --build-arg VERSION=ci --tag wyrwood-ci:image --load .
+      - docker run --rm --entrypoint /usr/bin/wyrwood wyrwood-ci:image version
+
+  intent:add:
+    desc: Record a user-visible change for the next Intentional release
+    cmds:
+      - intentional add {{.CLI_ARGS}}
 
   release:check:
     desc: Validate the GoReleaser configuration
@@ -211,8 +332,6 @@ tasks:
       - release:check
       - scripts:check
       - test
-      - test:release-manifest
-      - test:ci-runner
       - vet
 
   release:compatibility:
@@ -227,31 +346,18 @@ tasks:
       - release:ci
     cmds:
       - >-
-          RELEASE_VERSION="{{.RELEASE_VERSION}}"
-          go run github.com/goreleaser/goreleaser/v2@v2.20.6
-          release --snapshot --clean
+          RELEASE_VERSION="{{.RELEASE_VERSION}}" go run github.com/goreleaser/goreleaser/v2@v2.20.6 release --snapshot --clean
       - >-
-          scripts/create-release-manifest.py
-          --artifacts-dir dist
-          --version "{{.RELEASE_VERSION}}"
-          --commit "{{.RELEASE_COMMIT}}"
-          --output dist/release-manifest.json
+          scripts/create-release-manifest.py --artifacts-dir dist --version "{{.RELEASE_VERSION}}" --commit "{{.RELEASE_COMMIT}}" --output dist/release-manifest.json
       - >-
-          scripts/validate-publisher-contract.sh
-          "{{.PUBLISHER_ROOT}}"
-          "{{.PUBLISHER_COMMIT}}"
-          dist/release-manifest.json
-          dist
-          dist/publisher-contract
+          scripts/validate-publisher-contract.sh "{{.PUBLISHER_ROOT}}" "{{.PUBLISHER_COMMIT}}" dist/release-manifest.json dist dist/publisher-contract
 
   release:snapshot:
     desc: Build local release artifacts without publishing
-    deps: [ frontend:build ]
+    deps: [frontend:build]
     cmds:
       - >-
-          RELEASE_VERSION="${RELEASE_VERSION:-0.0.0}"
-          go run github.com/goreleaser/goreleaser/v2@v2.20.6
-          release --snapshot --clean
+          RELEASE_VERSION="${RELEASE_VERSION:-0.0.0}" go run github.com/goreleaser/goreleaser/v2@v2.20.6 release --snapshot --clean
 
   workflows:check:
     desc: Validate GitHub Actions workflows
@@ -259,21 +365,20 @@ tasks:
       # GitHub accepts concurrency.queue on the intentional-release workflows,
       # which actionlint 1.7.12 does not recognize (rhysd/actionlint#654).
       - >-
-          actionlint
-          -ignore 'unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"'
+          actionlint -ignore 'unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"'
 
   check:
-    desc: Run all repository checks
+    desc: Run all pull request CI checks locally
     deps:
-      - frontend:check
+      - check:repository
+      - docs:publisher
+      - image:check
+
+  check:repository:
+    desc: Run the source, documentation, and release configuration checks
+    deps:
+      - lint
+      - docs:media:check
       - build
-      - docs:check
-      - format:check
       - release:check
-      - scripts:check
       - task: '{{default "test" .TEST_TASK}}'
-      - test:docs-publisher
-      - test:release-manifest
-      - test:ci-runner
-      - vet
-      - workflows:check

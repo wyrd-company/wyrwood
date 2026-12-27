@@ -1,0 +1,3 @@
+$schema: https://refinery.systems/ontology/term
+title: Container contract
+description: The reusable requirements for a container’s socket directory mount target and environment variables.

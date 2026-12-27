@@ -3,30 +3,7 @@ relationships: {}
 slug: controller-token-blast-radius
 title: The controller's OpenBao credential can write policy
 description: >-
-  The controller is the only runtime Wyrwood service with a credential able
-  to create OpenBao policies and AppRoles. A site administrator separately
-  holds the one-shot OIDC provisioning credential described in
-  openbao-admin-access; that policy writer also has effective namespace
-  administration authority. OpenBao does not limit the HCL a token writes to the
-  capabilities that token holds, so compromise of the controller grants any
-  access in the OpenBao namespace the controller runs in: it can write a
-  policy that allows every path, bind it to an AppRole, and log in through
-  it. It can also revoke any token whose accessor it holds, which disrupts
-  but does not expose. When the controller runs in the root namespace of a
-  shared OpenBao instance, compromise of the controller is compromise of
-  that instance. Mitigation: the supported deployment confines the
-  controller to a dedicated OpenBao namespace that holds only Wyrwood's
-  AppRole mount, Transit and SSH-engine mounts, and the secrets its
-  containers read, so the controller can grant nothing outside it; the
-  controller's own policy and AppRole are named outside the `wyrwood-`
-  prefix so it cannot rewrite them; every binding AppRole carries only its
-  own `wyrwood-` policy; the controller holds only the accessors its agents
-  report and never lists or looks them up; the controller runs as a
-  container with its credential supplied as a mounted file rather than an
-  environment variable; the web interface binds to a local or reverse-proxied
-  address and admits only operators in a configured group of the site's
-  identity provider; agents authenticate with approved keys only; every
-  policy and binding change is an operational event that names the operator.
+  The controller is the only runtime Wyrwood service with a credential able to create OpenBao policies and AppRoles. A site administrator separately holds the one-shot OIDC provisioning credential described in openbao-admin-access; that policy writer also has effective namespace administration authority. OpenBao does not limit the HCL a token writes to the capabilities that token holds, so compromise of the controller grants any access in the OpenBao namespace the controller runs in: it can write a policy that allows every path, bind it to an AppRole, and log in through it. It can also revoke any token whose accessor it holds, which disrupts but does not expose. When the controller runs in the root namespace of a shared OpenBao instance, compromise of the controller is compromise of that instance. Mitigation: the supported deployment confines the controller to a dedicated OpenBao namespace that holds only Wyrwood's AppRole mount, Transit and SSH-engine mounts, and the secrets its containers read, so the controller can grant nothing outside it; the controller's own policy and AppRole are named outside the `wyrwood-` prefix so it cannot rewrite them; every binding AppRole carries only its own `wyrwood-` policy; the controller holds only the accessors its agents report and never lists or looks them up; the controller runs as a container with its credential supplied as a mounted file rather than an environment variable; the web interface binds to a local or reverse-proxied address and admits only operators in a configured group of the site's identity provider; agents authenticate with approved keys only; every policy and binding change is an operational event that names the operator.
 categories:
   - security
 likelihood: 2

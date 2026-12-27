@@ -9,6 +9,36 @@ __pycache__/
 *.pyc
 
 /internal/web/frontend/node_modules/
+/internal/web/frontend/coverage/
+/internal/web/frontend/npm-debug.log*
+/internal/web/frontend/**/*.tsbuildinfo
+.pnpm-store/
 /internal/web/dist/
 /.task/
 /internal/web/testdist/
+
+# Go binaries, test and coverage output, and workspace files.
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.coverprofile
+coverage.html
+coverage.txt
+coverage.xml
+profile.cov
+go.work
+go.work.sum
+/.tmp/
+
+# Local credentials, caches, and editor state.
+.env
+.env.*
+!.env.example
+/.rumdl_cache/
+/.ryl_cache/
+.idea/
+.vscode/

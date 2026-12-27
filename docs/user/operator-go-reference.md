@@ -11,22 +11,13 @@ relationships:
 
 Import path: `github.com/wyrd-company/wyrwood/operator`
 
-This reference is generated from the exported Go declarations and doc comments
-in `operator/`. The [operator message schema](schemas/operator-message.schema.json)
-defines the lines that the package exchanges with the controller. To write a
-client without the package, see
-[Write a client in another language](developer-guides.md#write-a-client-in-another-language).
+This reference is generated from the exported Go declarations and doc comments in `operator/`. The [operator message schema](schemas/operator-message.schema.json) defines the lines that the package exchanges with the controller. To write a client without the package, see [Write a client in another language](developer-guides.md#write-a-client-in-another-language).
 
 ## Overview
 
-Package operator is the public Go client for managing policies and bindings on
-a Wyrwood controller over SSH. The wyrwood operator commands are a thin layer
-over this package, so a program can do what they do without spawning them.
+Package operator is the public Go client for managing policies and bindings on a Wyrwood controller over SSH. The wyrwood operator commands are a thin layer over this package, so a program can do what they do without spawning them.
 
-An operator key is separate from an agent key. It opens its own SSH subsystem,
-it appears in its own approval list, and an operator who signed in through
-OIDC approves it and sets its grant. A key never leaves the machine: it is a
-file this package generates, or one key of an SSH agent.
+An operator key is separate from an agent key. It opens its own SSH subsystem, it appears in its own approval list, and an operator who signed in through OIDC approves it and sets its grant. A key never leaves the machine: it is a file this package generates, or one key of an SSH agent.
 
 ## Constants
 
@@ -62,8 +53,7 @@ const SubsystemName = "wyrwood-operator"
 
 ## Variables and sentinel errors
 
-Errors a client can act on. Every failure of Dial, Login, or a request wraps
-one of them or is an *Error with one of them as its code.
+Errors a client can act on. Every failure of Dial, Login, or a request wraps one of them or is an *Error with one of them as its code.
 
 ```go
 var (
@@ -134,8 +124,7 @@ DefaultProfilePath is where a login is saved for this user.
 func DialAgent(socket string) (sshagent.Agent, net.Conn, error)
 ```
 
-DialAgent connects to the SSH agent at socket. Close the returned closer when
-no signer from this agent is in use.
+DialAgent connects to the SSH agent at socket. Close the returned closer when no signer from this agent is in use.
 
 ### `LoadOrCreateKey`
 
@@ -143,8 +132,7 @@ no signer from this agent is in use.
 func LoadOrCreateKey(path string) (signer ssh.Signer, created bool, err error)
 ```
 
-LoadOrCreateKey returns the key at path, generating it with owner-only mode
-when absent. created reports whether it was generated.
+LoadOrCreateKey returns the key at path, generating it with owner-only mode when absent. created reports whether it was generated.
 
 ### `ParseUser`
 
@@ -152,8 +140,7 @@ when absent. created reports whether it was generated.
 func ParseUser(user string) (string, bool)
 ```
 
-ParseUser reports whether an SSH username is an operator connection, and the
-label it presents. The second result is false for any other username.
+ParseUser reports whether an SSH username is an operator connection, and the label it presents. The second result is false for any other username.
 
 ### `ReadLine`
 
@@ -161,8 +148,7 @@ label it presents. The second result is false for any other username.
 func ReadLine(reader *bufio.Reader, limit int) ([]byte, error)
 ```
 
-ReadLine reads one protocol line of less than limit bytes, without its
-newline.
+ReadLine reads one protocol line of less than limit bytes, without its newline.
 
 ### `SaveProfile`
 
@@ -178,10 +164,7 @@ SaveProfile writes a login atomically with owner-only mode.
 func SelectAgentKey(agent sshagent.Agent, selection string) (ssh.Signer, error)
 ```
 
-SelectAgentKey returns the one key of an SSH agent that selection names: its
-SHA256 fingerprint, its public key in authorized-keys form with or without the
-comment, or its comment. Only that key signs, and it is the only key a
-connection offers, so that no other key in the agent is recorded as pending.
+SelectAgentKey returns the one key of an SSH agent that selection names: its SHA256 fingerprint, its public key in authorized-keys form with or without the comment, or its comment. Only that key signs, and it is the only key a connection offers, so that no other key in the agent is recorded as pending.
 
 ### `User`
 
@@ -222,9 +205,7 @@ const (
 
 ### `BindRequest`
 
-BindRequest asks for a binding on one agent's container key. Asking again with
-the same selection returns the same binding. Asking with another selection
-fails with ErrBindingDiffers and changes nothing.
+BindRequest asks for a binding on one agent's container key. Asking again with the same selection returns the same binding. Asking with another selection fails with ErrBindingDiffers and changes nothing.
 
 ```go
 type BindRequest struct {
@@ -286,20 +267,9 @@ type Binding struct {
 
 ### `BindingChange`
 
-BindingChange replaces one binding's policies and settings. The change applies
-at once, as an edit in the web interface does: the container's old token is
-revoked and the container reads with the new selection, with no restart, and
-its consumer directory and sockets stay in place. Settings replace the
-binding's settings whole, so an empty field takes the controller's default:
-copy the settings of the binding as read and change what should change.
+BindingChange replaces one binding's policies and settings. The change applies at once, as an edit in the web interface does: the container's old token is revoked and the container reads with the new selection, with no restart, and its consumer directory and sockets stay in place. Settings replace the binding's settings whole, so an empty field takes the controller's default: copy the settings of the binding as read and change what should change.
 
-Revision is the binding's revision as it was read. When the binding has
-another revision, because another change came first, the change fails with
-ErrRevisionDiffers and changes nothing, also when it selects what the binding
-holds. At the current revision, a change to the selection the binding already
-holds changes nothing and finishes an assignment that OpenBao could not apply
-before. A change that failed with ErrPending is saved with a new revision:
-read the binding again and send the change with that revision to finish it.
+Revision is the binding's revision as it was read. When the binding has another revision, because another change came first, the change fails with ErrRevisionDiffers and changes nothing, also when it selects what the binding holds. At the current revision, a change to the selection the binding already holds changes nothing and finishes an assignment that OpenBao could not apply before. A change that failed with ErrPending is saved with a new revision: read the binding again and send the change with that revision to finish it.
 
 ```go
 type BindingChange struct {
@@ -419,8 +389,7 @@ type Bindings struct {
 
 ### `Client`
 
-Client is one connection to the controller's operator subsystem. Requests run
-one at a time.
+Client is one connection to the controller's operator subsystem. Requests run one at a time.
 
 ```go
 type Client struct {
@@ -434,9 +403,7 @@ type Client struct {
 func Dial(ctx context.Context, config Config) (*Client, error)
 ```
 
-Dial connects to the controller with a pinned host key: with no HostKey in
-config it fails with ErrHostKeyNotAccepted. A key the controller has not
-approved fails with ErrNotApproved, and an unknown key is recorded as pending.
+Dial connects to the controller with a pinned host key: with no HostKey in config it fails with ErrHostKeyNotAccepted. A key the controller has not approved fails with ErrNotApproved, and an unknown key is recorded as pending.
 
 #### `(Client) Bind`
 
@@ -444,8 +411,7 @@ approved fails with ErrNotApproved, and an unknown key is recorded as pending.
 func (client *Client) Bind(ctx context.Context, request BindRequest) (Binding, error)
 ```
 
-Bind returns the binding of a container key, creating it when absent. It needs
-ActionBind. It is safe to repeat. See BindRequest.
+Bind returns the binding of a container key, creating it when absent. It needs ActionBind. It is safe to repeat. See BindRequest.
 
 #### `(Client) ChangeBinding`
 
@@ -453,9 +419,7 @@ ActionBind. It is safe to repeat. See BindRequest.
 func (client *Client) ChangeBinding(ctx context.Context, change BindingChange) (Binding, error)
 ```
 
-ChangeBinding replaces a binding's policies and settings and returns the
-binding. It needs ActionBind, and a grant that covers the binding as it is and
-every policy the change selects. See BindingChange for the revision it names.
+ChangeBinding replaces a binding's policies and settings and returns the binding. It needs ActionBind, and a grant that covers the binding as it is and every policy the change selects. See BindingChange for the revision it names.
 
 #### `(Client) Close`
 
@@ -487,8 +451,7 @@ GetPolicy returns one policy. It needs ActionRead.
 func (client *Client) ListBindings(ctx context.Context, selection BindingList) ([]Binding, error)
 ```
 
-ListBindings returns the bindings inside the grant with their readiness. It
-needs ActionRead. A binding that holds a policy outside the grant is left out.
+ListBindings returns the bindings inside the grant with their readiness. It needs ActionRead. A binding that holds a policy outside the grant is left out.
 
 #### `(Client) ListPolicies`
 
@@ -504,9 +467,7 @@ ListPolicies returns the policies inside the grant. It needs ActionRead.
 func (client *Client) PutPolicy(ctx context.Context, put PolicyPut) (Policy, error)
 ```
 
-PutPolicy creates or changes a policy. It needs ActionPolicyWrite. Putting the
-same source again changes nothing. A policy that a binding outside the grant
-holds fails with ErrOutsideGrant, since the change would reach that binding.
+PutPolicy creates or changes a policy. It needs ActionPolicyWrite. Putting the same source again changes nothing. A policy that a binding outside the grant holds fails with ErrOutsideGrant, since the change would reach that binding.
 
 #### `(Client) Unbind`
 
@@ -514,8 +475,7 @@ holds fails with ErrOutsideGrant, since the change would reach that binding.
 func (client *Client) Unbind(ctx context.Context, request UnbindRequest) (UnbindResult, error)
 ```
 
-Unbind removes a binding. It needs ActionBind. A binding that does not exist
-is a success, so it is safe to repeat.
+Unbind removes a binding. It needs ActionBind. A binding that does not exist is a success, so it is safe to repeat.
 
 #### `(Client) Whoami`
 
@@ -598,8 +558,7 @@ type ConsumerStatus struct {
 
 ### `Error`
 
-Error is a failure the controller reported. errors.Is matches its code's
-sentinel error.
+Error is a failure the controller reported. errors.Is matches its code's sentinel error.
 
 ```go
 type Error struct {
@@ -628,8 +587,7 @@ func (err *Error) Error() string
 func (err *Error) Is(target error) bool
 ```
 
-Is matches the sentinel error of the failure's code. An unknown code matches
-ErrFailed.
+Is matches the sentinel error of the failure's code. An unknown code matches ErrFailed.
 
 ### `Grant`
 
@@ -679,9 +637,7 @@ Can reports whether the grant permits an action.
 func (grant Grant) Covers(agent string, policies []string) bool
 ```
 
-Covers reports whether the grant covers a binding: its agent and every policy
-it holds. A binding that holds any policy outside the list is outside the
-grant, so a key cannot reach a binding that gives more than the key may give.
+Covers reports whether the grant covers a binding: its agent and every policy it holds. A binding that holds any policy outside the list is outside the grant, so a key cannot reach a binding that gives more than the key may give.
 
 #### `(Grant) Validate`
 
@@ -689,8 +645,7 @@ grant, so a key cannot reach a binding that gives more than the key may give.
 func (grant Grant) Validate(validAgent, validPolicy func(string) bool) error
 ```
 
-Validate checks the shape of a grant. It needs at least one action, since a
-key with none has no use. validAgent and validPolicy check each name.
+Validate checks the shape of a grant. It needs at least one action, since a key with none has no use. validAgent and validPolicy check each name.
 
 ### `Identity`
 
@@ -807,9 +762,7 @@ type LoginResult struct {
 func Login(ctx context.Context, config Config, accept func(fingerprint string) bool) (LoginResult, error)
 ```
 
-Login connects with the key, which records an unknown key as pending, and
-reports whether it is approved. A pending key is not an error. When config has
-no HostKey, accept decides on the presented one.
+Login connects with the key, which records an unknown key as pending, and reports whether it is approved. A pending key is not an error. When config has no HostKey, accept decides on the presented one.
 
 #### `LoginProfile`
 
@@ -817,10 +770,7 @@ no HostKey, accept decides on the presented one.
 func LoginProfile(ctx context.Context, path string, options LoginOptions) (LoginResult, error)
 ```
 
-LoginProfile logs in and saves the login at path, also while the key is
-pending, so that the host key stays pinned and later commands can run once an
-operator approves the key. A saved login for the same URL keeps its key source
-and pin unless options replace them.
+LoginProfile logs in and saves the login at path, also while the key is pending, so that the host key stays pinned and later commands can run once an operator approves the key. A saved login for the same URL keeps its key source and pin unless options replace them.
 
 ### `Operation`
 
@@ -897,8 +847,7 @@ type PolicyName struct {
 
 ### `PolicyPut`
 
-PolicyPut sets one policy's source. A policy that exists keeps its contract.
-It also keeps its SSH identities when SSH is nil.
+PolicyPut sets one policy's source. A policy that exists keeps its contract. It also keeps its SSH identities when SSH is nil.
 
 ```go
 type PolicyPut struct {
@@ -932,8 +881,7 @@ type PolicySSH struct {
 
 ### `Profile`
 
-Profile is a saved login: the controller, its pinned host key, and how to
-reach the key. It holds no private key.
+Profile is a saved login: the controller, its pinned host key, and how to reach the key. It holds no private key.
 
 ```go
 type Profile struct {
@@ -978,8 +926,7 @@ Dial connects with the saved login.
 func (profile Profile) Signer() (ssh.Signer, io.Closer, error)
 ```
 
-Signer loads the profile's key. The closer ends the SSH agent connection the
-signer uses; close it after the last request.
+Signer loads the profile's key. The closer ends the SSH agent connection the signer uses; close it after the last request.
 
 ### `Readiness`
 
@@ -1036,8 +983,7 @@ type Response struct {
 
 ### `Settings`
 
-Settings are one binding's runtime settings. An empty field takes the
-controller's default.
+Settings are one binding's runtime settings. An empty field takes the controller's default.
 
 ```go
 type Settings struct {
@@ -1077,8 +1023,7 @@ type UnbindRequest struct {
 
 ### `UnbindResult`
 
-UnbindResult says what an unbind did. A binding that did not exist is a
-success with Removed false.
+UnbindResult says what an unbind did. A binding that did not exist is a success with Removed false.
 
 ```go
 type UnbindResult struct {

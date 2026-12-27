@@ -2,63 +2,10 @@ $schema: https://refinery.systems/ontology/specification
 relationships: {}
 format: json-schema
 description: >-
-  Agent and controller operational history is a bounded sequence of closed
-  event records defined by `operational-events.schema.json`.
-  Each record has an RFC 3339 timestamp, a categorical `operation`, a
-  categorical `outcome`, a non-negative latency in nanoseconds, and an
-  optional categorical `error`. Agent records may carry the container key
-  that identifies the consumer, the binding identifier, a key fingerprint
-  for signing and certificate operations, and the OpenBao mount category for
-  vault requests. Controller records may carry the agent name, binding
-  identifier, policy name, and the OpenID Connect subject of the operator who
-  acted. `policy-deleted` carries the policy name, the operator, and the outcome
-  of a delete, including a refusal; a refusal for a name that is not a valid
-  policy name omits the name. `policy-renamed` carries the old name as `policy`, the
-  new name as `new-policy`, the operator, and the outcome, including a refusal and a
-  rename that committed with its transition pending; a name that is not a valid
-  policy name is omitted. Earlier events keep the name they were recorded with.
-  `binding-changed` records one event for each policy that the binding selected
-  before the change or selects after it: `policy` names the policy when the
-  binding selected it before, and `new-policy` when the binding selects it after.
-  A change that is refused or fails records one event that names no policy.
-  `container-started` records the agent's start of a bound container whose
-  boot start failed on its consumer directory. It carries the binding, the
-  container key, and the outcome, and a failed start carries
-  `engine-unavailable`.
-  `operator-signed-in` and `operator-signed-out` carry the operator
-  subject. A refused sign-in carries `operator-not-allowed`,
-  `identity-provider-unavailable`, or `sign-in-invalid` and no claim values,
-  group names, codes, or tokens. A fingerprint is intentionally correlatable
-  across events.
-  `operator-key-approved`, `operator-key-rejected`, and `operator-key-revoked`
-  carry the key's fingerprint and the subject of the operator who decided.
-  `operator-key-grant-changed` records one event for each entry that an approved
-  key's grant held before an edit or holds after it, all with the same time, the
-  key's fingerprint, and the operator who edited it: `agent` and `new-agent` name
-  an agent entry, `policy` and `new-policy` a policy entry, and `action` and
-  `new-action` an action, each set when the grant held the entry before and after
-  the edit respectively. `*` is the entry for all agents or all policies. An
-  entry that does not fit one record is recorded as two, one with its old side
-  and one with its new side. The edit's first and last events name no entry,
-  and the last is recorded only when every entry was, so that a reader can tell
-  whether it holds every event of the edit. An edit that leaves the grant as it
-  was records nothing. A change made by an operator
-  key carries the subject `key:<label>`. A change that
-  the key's grant does not cover carries its operation, the outcome `denied`, and
-  `outside-grant`.
+  Agent and controller operational history is a bounded sequence of closed event records defined by `operational-events.schema.json`. Each record has an RFC 3339 timestamp, a categorical `operation`, a categorical `outcome`, a non-negative latency in nanoseconds, and an optional categorical `error`. Agent records may carry the container key that identifies the consumer, the binding identifier, a key fingerprint for signing and certificate operations, and the OpenBao mount category for vault requests. Controller records may carry the agent name, binding identifier, policy name, and the OpenID Connect subject of the operator who acted. `policy-deleted` carries the policy name, the operator, and the outcome of a delete, including a refusal; a refusal for a name that is not a valid policy name omits the name. `policy-renamed` carries the old name as `policy`, the new name as `new-policy`, the operator, and the outcome, including a refusal and a rename that committed with its transition pending; a name that is not a valid policy name is omitted. Earlier events keep the name they were recorded with. `binding-changed` records one event for each policy that the binding selected before the change or selects after it: `policy` names the policy when the binding selected it before, and `new-policy` when the binding selects it after. A change that is refused or fails records one event that names no policy. `container-started` records the agent's start of a bound container whose boot start failed on its consumer directory. It carries the binding, the container key, and the outcome, and a failed start carries `engine-unavailable`. `operator-signed-in` and `operator-signed-out` carry the operator subject. A refused sign-in carries `operator-not-allowed`, `identity-provider-unavailable`, or `sign-in-invalid` and no claim values, group names, codes, or tokens. A fingerprint is intentionally correlatable across events. `operator-key-approved`, `operator-key-rejected`, and `operator-key-revoked` carry the key's fingerprint and the subject of the operator who decided. `operator-key-grant-changed` records one event for each entry that an approved key's grant held before an edit or holds after it, all with the same time, the key's fingerprint, and the operator who edited it: `agent` and `new-agent` name an agent entry, `policy` and `new-policy` a policy entry, and `action` and `new-action` an action, each set when the grant held the entry before and after the edit respectively. `*` is the entry for all agents or all policies. An entry that does not fit one record is recorded as two, one with its old side and one with its new side. The edit's first and last events name no entry, and the last is recorded only when every entry was, so that a reader can tell whether it holds every event of the edit. An edit that leaves the grant as it was records nothing. A change made by an operator key carries the subject `key:<label>`. A change that the key's grant does not cover carries its operation, the outcome `denied`, and `outside-grant`.
 
-  Records contain no token, secret identifier, wrapping token, HCL, request
-  path beyond the mount category, request or response body, signature,
-  public-key bytes, environment value, filesystem path, or raw engine, SSH,
-  or OpenBao error text.
+  Records contain no token, secret identifier, wrapping token, HCL, request path beyond the mount category, request or response body, signature, public-key bytes, environment value, filesystem path, or raw engine, SSH, or OpenBao error text.
 
-  The durable file format, framing, checksum, retention from 1 through
-  100000 records, atomic compaction, and final-frame recovery follow the
-  agent's event store. Health projections use the most recent retained event
-  per binding and report only `unknown`, `healthy`, `denied`, or `degraded`.
+  The durable file format, framing, checksum, retention from 1 through 100000 records, atomic compaction, and final-frame recovery follow the agent's event store. Health projections use the most recent retained event per binding and report only `unknown`, `healthy`, `denied`, or `degraded`.
 validation-criteria: >-
-  A record conforms when it validates against the schema asset and the Go
-  validator accepts it. Reflection tests verify the event type has no
-  open-ended fields. Storage tests verify owner-only modes, bounded retention,
-  final-frame recovery, and atomic replacement. Integration gates scan
-  projected and durable bytes for tokens, paths, and request material.
+  A record conforms when it validates against the schema asset and the Go validator accepts it. Reflection tests verify the event type has no open-ended fields. Storage tests verify owner-only modes, bounded retention, final-frame recovery, and atomic replacement. Integration gates scan projected and durable bytes for tokens, paths, and request material.

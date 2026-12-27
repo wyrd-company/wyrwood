@@ -1,0 +1,22 @@
+{
+  "name": "Wyrwood",
+  "image": "mcr.microsoft.com/devcontainers/base:bookworm@sha256:06701e75787b0b948709e803f95b42cabf37607b1c308c57471d6f0252149d87",
+  "features": {
+    "ghcr.io/devcontainers/features/go:1": {
+      "version": "1.27.5"
+    },
+    "ghcr.io/devcontainers/features/node:2": {
+      "version": "26",
+      "npmVersion": "none"
+    },
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {},
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.15.3"
+    }
+  },
+  "remoteUser": "vscode",
+  "remoteEnv": {
+    "PATH": "/home/vscode/.local/bin:${containerEnv:PATH}"
+  },
+  "postCreateCommand": "go run github.com/go-task/task/v3/cmd/task@v3.52.0 setup"
+}

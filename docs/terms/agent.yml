@@ -1,0 +1,3 @@
+$schema: https://refinery.systems/ontology/term
+title: Agent
+description: The host daemon that watches Docker Engine, enforces container bindings, and serves the bound sockets.

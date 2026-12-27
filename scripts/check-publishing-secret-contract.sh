@@ -51,8 +51,8 @@ assert_exact_line \
 assert_exact_line \
   .github/workflows/publish-linux-packages.yml \
   '          REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY: ${{ secrets.REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY }}'
-assert_reference README.md '`REPO_WYRD_FOO_PUBLISHER_APP_ID`'
-assert_reference README.md '`REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY`'
+assert_reference CONTRIBUTING.md '`REPO_WYRD_FOO_PUBLISHER_APP_ID`'
+assert_reference CONTRIBUTING.md '`REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY`'
 
 assert_exact_line \
   .github/workflows/publish-docs.yml \
@@ -60,5 +60,5 @@ assert_exact_line \
 assert_exact_line \
   .github/workflows/publish-docs.yml \
   '      WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY }}'
-assert_reference README.md '`WYRD_TOOLS_DOCS_PUBLISHER_APP_ID`'
-assert_reference README.md '`WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY`'
+assert_reference CONTRIBUTING.md '`WYRD_TOOLS_DOCS_PUBLISHER_APP_ID`'
+assert_reference CONTRIBUTING.md '`WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY`'

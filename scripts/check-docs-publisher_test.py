@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import tempfile
 import unittest
@@ -150,7 +151,11 @@ class WiringTests(unittest.TestCase):
         task_lines = [line.strip() for line in block(taskfile, "  docs:publisher:").splitlines()]
         job_lines = [line.strip() for line in self.job.splitlines()]
         self.assertEqual(task_lines.count(f"- {COMMAND}"), 1)
-        self.assertEqual(job_lines.count(f"run: {COMMAND}"), 1)
+        invocations = [
+            line for line in job_lines
+            if re.fullmatch(r"run: go run github\.com/go-task/task/v3/cmd/task@v[0-9]+\.[0-9]+\.[0-9]+ docs:publisher", line)
+        ]
+        self.assertEqual(len(invocations), 1)
 
     def test_ci_job_uses_no_secret(self) -> None:
         self.assertNotIn("secrets.", self.job)

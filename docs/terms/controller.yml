@@ -1,0 +1,3 @@
+$schema: https://refinery.systems/ontology/term
+title: Controller
+description: The site service that owns Wyrwood policy, serves the web interface, and provisions OpenBao access for the agents.

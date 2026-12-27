@@ -1,0 +1,74 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>wyrd-company/.github:renovate-config",
+    "local>wyrd-company/wyrwood//.github/intentional/renovate"
+  ],
+  "packageRules": [
+    {
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "github.com/hashicorp/hcl"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false,
+      "description": "Keep HCL 1 updates because OpenBao ACL policies use HCL 1 in both its native and JSON dialects."
+    },
+    {
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "golang.org/x/mod"
+      ],
+      "allowedVersions": "<=0.43.0",
+      "description": "Hold at the last reviewed version while v0.44.0 lacks upstream release notes or a changelog."
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/ci\\.yml$/",
+        "/^docs/demo/stack\\.sh$/"
+      ],
+      "matchStrings": [
+        "OPENBAO_VERSION: (?<currentValue>[0-9.]+)",
+        "openbao/openbao:(?<currentValue>[0-9.]+)"
+      ],
+      "depNameTemplate": "openbao/openbao",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the Go tools pinned in contributor setup and CI.",
+      "managerFilePatterns": [
+        "/^Taskfile\\.yml$/",
+        "/^\\.github\\/workflows\\/ci\\.yml$/",
+        "/^\\.devcontainer\\/devcontainer\\.json$/",
+        "/^CONTRIBUTING\\.md$/"
+      ],
+      "matchStrings": [
+        "go (?:install|run) (?<depName>github\\.com/(?:go-task/task/v3|evilmartians/lefthook/v2|rhysd/actionlint))(?:/cmd/[a-z-]+)?@(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "datasourceTemplate": "go"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the contributor setup Corepack pin.",
+      "managerFilePatterns": [
+        "/^Taskfile\\.yml$/"
+      ],
+      "matchStrings": [
+        "\\bcorepack@(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "depNameTemplate": "corepack",
+      "datasourceTemplate": "npm"
+    }
+  ]
+}

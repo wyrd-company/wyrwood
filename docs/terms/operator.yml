@@ -1,0 +1,3 @@
+$schema: https://refinery.systems/ontology/term
+title: Operator
+description: A person authorized to administer a Wyrwood site through its controller.

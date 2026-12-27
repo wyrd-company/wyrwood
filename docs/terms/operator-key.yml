@@ -1,0 +1,3 @@
+$schema: https://refinery.systems/ontology/term
+title: Operator key
+description: An SSH public key approved by an operator to give a script or program scoped administration access.

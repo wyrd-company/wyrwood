@@ -5,136 +5,30 @@ relationships:
     - composable-policy-bindings
 format: json-schema
 description: >-
-  A Wyrwood policy is the document the controller stores for each named
-  policy. Agents receive a resolved effective assignment with source provenance.
-  The reusable document structure
-  is defined by `policy.schema.json`.
+  A Wyrwood policy is the document the controller stores for each named policy. Agents receive a resolved effective assignment with source provenance. The reusable document structure is defined by `policy.schema.json`.
 
-  `name` is a lower-kebab-case slug unique in the controller and is the suffix
-  of the OpenBao policy name `wyrwood-<name>`, with a `--<generation>` suffix when
-  the name was used before. `openbao.policy` is the authored workload
-  HCL policy document; the controller validates it through OpenBao before
-  saving. `ssh.transit-keys`
-  lists Transit key names under the controller's Transit mount that the
-  ssh-agent endpoint presents. `ssh.ca-roles` lists SSH-engine role names
-  under the controller's SSH mount for which the endpoint obtains
-  certificates. Every key and role named must also be permitted by the HCL
-  policy, or the endpoint reports a denial for it.
+  `name` is a lower-kebab-case slug unique in the controller and is the suffix of the OpenBao policy name `wyrwood-<name>`, with a `--<generation>` suffix when the name was used before. `openbao.policy` is the authored workload HCL policy document; the controller validates it through OpenBao before saving. `ssh.transit-keys` lists Transit key names under the controller's Transit mount that the ssh-agent endpoint presents. `ssh.ca-roles` lists SSH-engine role names under the controller's SSH mount for which the endpoint obtains certificates. Every key and role named must also be permitted by the HCL policy, or the endpoint reports a denial for it.
 
-  Policy inspection and lifecycle compilation use the HCL 1 native and JSON
-  dialects consumed by OpenBao ACL policies. Native workload text outside
-  exact managed lifecycle stanzas is preserved, including comments and
-  multiple attributes on one line. HCL 2 is a separate language/API and
-  module (`github.com/hashicorp/hcl/v2`), not a compatible dependency update.
-  Renovate allows HCL 1 updates for `github.com/hashicorp/hcl` and excludes
-  cross-major replacements. Compatibility follows OpenBao's policy parser,
-  not the presence of HCL 2 elsewhere in OpenBao's dependency graph.
-  References: https://openbao.org/docs/concepts/policies/,
-  https://github.com/openbao/openbao/blob/v2.7.2/internal/vault/policy/policy.go,
-  https://github.com/hashicorp/hcl/wiki/Version-Selection.
+  Policy inspection and lifecycle compilation use the HCL 1 native and JSON dialects consumed by OpenBao ACL policies. Native workload text outside exact managed lifecycle stanzas is preserved, including comments and multiple attributes on one line. HCL 2 is a separate language/API and module (`github.com/hashicorp/hcl/v2`), not a compatible dependency update. Renovate allows HCL 1 updates for `github.com/hashicorp/hcl` and excludes cross-major replacements. Compatibility follows OpenBao's policy parser, not the presence of HCL 2 elsewhere in OpenBao's dependency graph. References: https://openbao.org/docs/concepts/policies/, https://github.com/openbao/openbao/blob/v2.7.2/internal/vault/policy/policy.go, https://github.com/hashicorp/hcl/wiki/Version-Selection.
 
-  `ssh.not-forwardable.transit-keys` and `ssh.not-forwardable.ca-roles`
-  select offered identities by their Transit key name or SSH-engine role name.
-  Identities are forwardable by default. For a selected identity, signing is
-  refused on a connection that has accepted any verified session bind with
-  forwarding set. Unbound and non-forwarding connections can still sign.
-  Listing is unchanged. The current policy is checked on every sign request.
-  These selectors do not add identities to the offered lists. Clients that
-  send no forwarding bind are outside this forwarding check.
+  `ssh.not-forwardable.transit-keys` and `ssh.not-forwardable.ca-roles` select offered identities by their Transit key name or SSH-engine role name. Identities are forwardable by default. For a selected identity, signing is refused on a connection that has accepted any verified session bind with forwarding set. Unbound and non-forwarding connections can still sign. Listing is unchanged. The current policy is checked on every sign request. These selectors do not add identities to the offered lists. Clients that send no forwarding bind are outside this forwarding check.
 
-  `contract.mount-target` is the absolute container path for the consumer
-  directory. `contract.env` maps environment names to values; the token
-  `{mount-target}` is replaced by the mount target. The default contract sets
-  `mount-target` to `/run/wyrwood`, `SSH_AUTH_SOCK` to
-  `{mount-target}/ssh-agent.sock`, `VAULT_ADDR` to
-  `unix://{mount-target}/vault.sock`.
+  `contract.mount-target` is the absolute container path for the consumer directory. `contract.env` maps environment names to values; the token `{mount-target}` is replaced by the mount target. The default contract sets `mount-target` to `/run/wyrwood`, `SSH_AUTH_SOCK` to `{mount-target}/ssh-agent.sock`, `VAULT_ADDR` to `unix://{mount-target}/vault.sock`.
 
-  A binding binds one container key on one agent. A binding whose key is not
-  `name` can hold a directory name, the consumer directory that every container
-  it governs mounts, so that the agent prepares it before the container exists;
-  a key that no agent reports needs one when it is bound from the web interface.
-  It follows the rule a container name meets to name a directory, is distinct
-  among the agent's bindings, and does not change. A `name` key names its own
-  directory and takes none. A binding selects a nonempty set of policy names. Its settings hold
-  `token-ttl` (default `1h`), `token-max-ttl` (default `8h`, at least TTL),
-  optional numeric `access-group`, and `enforcement` (`report` by default or
-  `recreate`), and `values`, a map of per-binding values. These fields are
-  rejected in reusable policy documents.
-  Effective composition follows `composable-policy-bindings`: HCL source
-  union with OpenBao deny and path priority, separate identity unions, any
-  not-forwardable restriction, identical mount targets, and equal overlapping
-  expanded environment values. Sources, source revisions, effective content,
-  settings, and binding revision identify a durable assignment.
+  A binding binds one container key on one agent. A binding whose key is not `name` can hold a directory name, the consumer directory that every container it governs mounts, so that the agent prepares it before the container exists; a key that no agent reports needs one when it is bound from the web interface. It follows the rule a container name meets to name a directory, is distinct among the agent's bindings, and does not change. A `name` key names its own directory and takes none. A binding selects a nonempty set of policy names. Its settings hold `token-ttl` (default `1h`), `token-max-ttl` (default `8h`, at least TTL), optional numeric `access-group`, and `enforcement` (`report` by default or `recreate`), and `values`, a map of per-binding values. These fields are rejected in reusable policy documents. Effective composition follows `composable-policy-bindings`: HCL source union with OpenBao deny and path priority, separate identity unions, any not-forwardable restriction, identical mount targets, and equal overlapping expanded environment values. Sources, source revisions, effective content, settings, and binding revision identify a durable assignment.
 
-  A path stanza name can hold the placeholder `{{binding.<name>}}`, so that one
-  policy applies to many bindings. A name holds lower-case letters, digits, and
-  underscores, starts with a letter, and has at most 64 bytes. A policy uses at
-  most 16 names. A placeholder that is malformed, written with an escape, or
-  outside a path stanza name is refused when the policy is saved; comments are
-  not read. A value holds 1 to
-  128 letters, digits, underscores, or hyphens, so it cannot add a wildcard or a
-  path segment. Values are not secret. A binding must hold a value for every
-  placeholder of its selected policies. A value that they do not use has no
-  effect. A policy edit that adds a placeholder is refused while a binding that selects
-  the policy has no value for it. An edit that removes one leaves the binding's
-  value in place. The effective HCL shows each path with this binding's value.
-  OpenBao holds each placeholder as the identity template
-  `{{identity.entity.aliases.<AppRole accessor>.metadata.binding_<name>}}`. A
-  template that the author writes directly stays intact.
+  A path stanza name can hold the placeholder `{{binding.<name>}}`, so that one policy applies to many bindings. A name holds lower-case letters, digits, and underscores, starts with a letter, and has at most 64 bytes. A policy uses at most 16 names. A placeholder that is malformed, written with an escape, or outside a path stanza name is refused when the policy is saved; comments are not read. A value holds 1 to 128 letters, digits, underscores, or hyphens, so it cannot add a wildcard or a path segment. Values are not secret. A binding must hold a value for every placeholder of its selected policies. A value that they do not use has no effect. A policy edit that adds a placeholder is refused while a binding that selects the policy has no value for it. An edit that removes one leaves the binding's value in place. The effective HCL shows each path with this binding's value. OpenBao holds each placeholder as the identity template `{{identity.entity.aliases.<AppRole accessor>.metadata.binding_<name>}}`. A template that the author writes directly stays intact.
 
-  Binding tokens contain exactly the OpenBao policies of the selected policies,
-  without implicit `default`. Each named policy compiles fixed lookup-self
-  read and revoke-self update grants. `openbao.agent-token-renewal` controls
-  actual agent renewal and adds renew-self update when enabled. New policies
-  enable renewal; omitted settings infer the existing HCL renewal capability,
-  including wildcard and deny/path priority. Disabled renewal uses an empty
-  exact rule to override broader grants without denying another selected
-  policy's update grant. Any selected
-  policy enabling renewal enables it for the binding. Exact lifecycle path
-  stanzas in authored HCL are replaced by these managed grants; the graphical
-  editor exposes the renewal setting and fixed grants separately. The effective
-  preview shows compiled lifecycle grants and the resolved setting.
+  Binding tokens contain exactly the OpenBao policies of the selected policies, without implicit `default`. Each named policy compiles fixed lookup-self read and revoke-self update grants. `openbao.agent-token-renewal` controls actual agent renewal and adds renew-self update when enabled. New policies enable renewal; omitted settings infer the existing HCL renewal capability, including wildcard and deny/path priority. Disabled renewal uses an empty exact rule to override broader grants without denying another selected policy's update grant. Any selected policy enabling renewal enables it for the binding. Exact lifecycle path stanzas in authored HCL are replaced by these managed grants; the graphical editor exposes the renewal setting and fixed grants separately. The effective preview shows compiled lifecycle grants and the resolved setting.
 
-  Container lookup forwards the real binding token and returns safe metadata
-  without its value. Container renewal remains local and container revocation
-  is blocked. When agent renewal is disabled, the agent retains the token until
-  expiry, then requests replacement through existing retry backoff. Access
-  stops at expiry if the controller is unavailable. Replacement stops earlier
-  retries; retirement cancels expiry and retry work.
+  Container lookup forwards the real binding token and returns safe metadata without its value. Container renewal remains local and container revocation is blocked. When agent renewal is disabled, the agent retains the token until expiry, then requests replacement through existing retry backoff. Access stops at expiry if the controller is unavailable. Replacement stops earlier retries; retirement cancels expiry and retry work.
 
-  The policy editor also checks path stanzas against configured AppRole,
-  Transit, SSH, and `openbao.secret-mounts` roots. The exact lookup-self,
-  renew-self, and revoke-self token paths are expected. A complete literal
-  mount root must precede any `+` segment or suffix `*`; `kv/*` is contained
-  under `kv`, while `kv*` and `+/data/*` can reach other mounts. The check
-  reads path stanzas without evaluating capabilities, denies, or path
-  priority. Comments are ignored through the existing HCL parser. Unreadable
-  HCL produces an advisory that analysis is unavailable. Neither warnings
-  nor warning-check failures block saving; OpenBao remains the validity
-  authority. The authenticated POST `/policies/warnings` accepts form fields
-  `hcl` and `csrf`, returns a JSON `warnings` array, and has no persistence
-  or OpenBao side effects. Initial page warnings use the same computation.
-  The editor calls this endpoint when the HCL field loses focus and discards
-  responses for HCL that changed while the check was pending.
+  The policy editor also checks path stanzas against configured AppRole, Transit, SSH, and `openbao.secret-mounts` roots. The exact lookup-self, renew-self, and revoke-self token paths are expected. A complete literal mount root must precede any `+` segment or suffix `*`; `kv/*` is contained under `kv`, while `kv*` and `+/data/*` can reach other mounts. The check reads path stanzas without evaluating capabilities, denies, or path priority. Comments are ignored through the existing HCL parser. Unreadable HCL produces an advisory that analysis is unavailable. Neither warnings nor warning-check failures block saving; OpenBao remains the validity authority. The authenticated POST `/policies/warnings` accepts form fields `hcl` and `csrf`, returns a JSON `warnings` array, and has no persistence or OpenBao side effects. Initial page warnings use the same computation. The editor calls this endpoint when the HCL field loses focus and discards responses for HCL that changed while the check was pending.
 
-  A policy that no binding selects can be deleted. Delete removes the stored
-  document and the policy's exact OpenBao policy. It is refused while any
-  stored binding selects the policy, whether or not its container is reported.
-  A later policy with the same name starts at revision 1 and is a different
-  policy: its OpenBao policy is `wyrwood-<name>--<generation>`, and a token of an
-  earlier policy with that name has no access to it. A document holds no
-  generation; the controller's store owns it. An edit keeps the OpenBao policy, so
-  a live token observes accepted HCL.
+  A policy that no binding selects can be deleted. Delete removes the stored document and the policy's exact OpenBao policy. It is refused while any stored binding selects the policy, whether or not its container is reported. A later policy with the same name starts at revision 1 and is a different policy: its OpenBao policy is `wyrwood-<name>--<generation>`, and a token of an earlier policy with that name has no access to it. A document holds no generation; the controller's store owns it. An edit keeps the OpenBao policy, so a live token observes accepted HCL.
 
-  A rename keeps the document, HCL, and binding selection of a policy, changes its
-  name, and records a revision. Its OpenBao policy becomes the next generation of the
-  new name, the old OpenBao policy is removed, and a later policy with the old name is
-  a different policy. A rename onto a name in use is refused, and a rename to the same
-  name changes nothing.
+  A rename keeps the document, HCL, and binding selection of a policy, changes its name, and records a revision. Its OpenBao policy becomes the next generation of the new name, the old OpenBao policy is removed, and a later policy with the old name is a different policy. A rename onto a name in use is refused, and a rename to the same name changes nothing.
 
-  A policy document contains no secret. The controller stores it in SQLite
-  and in OpenBao as compiled HCL with the managed lifecycle grants.
+  A policy document contains no secret. The controller stores it in SQLite and in OpenBao as compiled HCL with the managed lifecycle grants.
 validation-criteria: >-
-  A policy conforms when it validates against the JSON Schema asset, when
-  OpenBao accepts the HCL, and when every Transit key and SSH role it names
-  exists under the configured mounts. Controller tests cover each failure.
+  A policy conforms when it validates against the JSON Schema asset, when OpenBao accepts the HCL, and when every Transit key and SSH role it names exists under the configured mounts. Controller tests cover each failure.

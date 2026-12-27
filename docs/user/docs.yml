@@ -61,9 +61,7 @@ products:
     docs-version: 0.1.8
     tagline: OpenBao-backed secrets and signing for containers, with nothing stored inside.
     blurb: >-
-      A controller that owns policy and an agent on each Docker host that gives
-      every bound container a directory of sockets: an OpenBao endpoint carrying
-      the container's own token and an SSH agent whose keys live in OpenBao.
+      A controller that owns policy and an agent on each Docker host that gives every bound container a directory of sockets: an OpenBao endpoint carrying the container's own token and an SSH agent whose keys live in OpenBao.
     status: preview
     category: Agent Infrastructure
     order: 6
@@ -72,21 +70,15 @@ products:
     favicon: assets/icon.svg
     highlights:
       - A bound container holds no token, no key, and no secret file.
-      - Each container gets a socket directory with vault.sock for the OpenBao API and
-        ssh-agent.sock for SSH.
-      - SSH identities are OpenBao Transit keys and SSH-engine certificates, and OpenBao produces
-        every signature.
-      - A policy pairs an OpenBao policy with a container contract, and changes apply on the next
-        request.
-      - Agents and scripts connect over SSH with keys that an operator approves in the web
-        interface, and a script's key acts only inside its grant.
-      - Operational events are bounded and categorical, with no tokens, secret values, or raw
-        upstream errors.
+      - Each container gets a socket directory with vault.sock for the OpenBao API and ssh-agent.sock for SSH.
+      - SSH identities are OpenBao Transit keys and SSH-engine certificates, and OpenBao produces every signature.
+      - A policy pairs an OpenBao policy with a container contract, and changes apply on the next request.
+      - Agents and scripts connect over SSH with keys that an operator approves in the web interface, and a script's key acts only inside its grant.
+      - Operational events are bounded and categorical, with no tokens, secret values, or raw upstream errors.
     media:
       - src: assets/web-agents.png
         caption: Agents page with one key pending approval.
-        alt: The Agents page of the controller web interface listing an agent whose key awaits
-             approval.
+        alt: The Agents page of the controller web interface listing an agent whose key awaits approval.
       - src: assets/web-policy.png
         caption: Policy editor with a saved policy, on its OpenBao policy tab.
         alt: The policy editor with its actions at the top and the OpenBao policy tab selected.
@@ -101,15 +93,13 @@ products:
         alt: The policy editor with the Bindings tab selected, listing a binding with an Edit action.
       - src: assets/web-policy-rename.png
         caption: Rename screen for a policy that one binding selects.
-        alt: A screen taking the new name of a policy, stating that one binding gets a fresh
-             credential, above a table of that binding.
+        alt: A screen taking the new name of a policy, stating that one binding gets a fresh credential, above a table of that binding.
       - src: assets/web-policy-delete-confirm.png
         caption: Confirm screen for deleting a policy that no binding selects.
         alt: A confirm screen naming the policy and its OpenBao policy, with a Delete policy button.
       - src: assets/web-policy-delete.png
         caption: A policy that cannot be deleted, with the binding that blocks it.
-        alt: A screen saying that the policy cannot be deleted, above a table of the binding that
-             selects it.
+        alt: A screen saying that the policy cannot be deleted, above a table of the binding that selects it.
       - src: assets/web-bind.png
         caption: Binding policies to a container.
         alt: The bind screen for attaching policies to a container.
@@ -183,33 +173,33 @@ products:
       - kind: app
         install:
           - method: apt
-            os: [ linux ]
+            os: [linux]
             command: sudo apt install wyrwood
           - method: rpm
-            os: [ linux ]
+            os: [linux]
             command: sudo dnf install wyrwood
           - method: aur
-            os: [ linux ]
+            os: [linux]
             command: paru -S wyrwood-bin
     nav:
       - section: Users
         groups:
           - group: Tutorials
-            pages: [ getting-started ]
+            pages: [getting-started]
           - group: How-to guides
-            pages: [ install, operations ]
+            pages: [install, operations]
           - group: Explanation
-            pages: [ overview, policies-and-contracts ]
+            pages: [overview, policies-and-contracts]
           - group: References
-            pages: [ configuration, policy-reference, cli-reference ]
+            pages: [configuration, policy-reference, cli-reference]
       - section: Developers
         groups:
           - group: Tutorials
-            pages: [ developer-tutorial ]
+            pages: [developer-tutorial]
           - group: How-to guides
-            pages: [ developer-guides ]
+            pages: [developer-guides]
           - group: Explanation
-            pages: [ integration-model ]
+            pages: [integration-model]
           - group: References
             pages:
               - operator-go-reference
