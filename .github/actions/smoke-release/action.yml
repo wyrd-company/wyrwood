@@ -1,0 +1,32 @@
+name: Smoke test Wyrwood release assets
+description: Run the extracted Wyrwood binary and verify its reported version.
+inputs:
+  target:
+    description: GitHub Release build name
+    required: true
+  version:
+    description: Expected Wyrwood version
+    required: true
+  files-directory:
+    description: Directory containing the staged release files
+    required: true
+  archive-directory:
+    description: Directory containing the extracted build archive
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Verify staged binary
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        VERSION: ${{ inputs.version }}
+        ARCHIVE_DIRECTORY: ${{ inputs.archive-directory }}
+      run: |
+        set -euo pipefail
+        test "$TARGET" = linux
+        output="$("$ARCHIVE_DIRECTORY/wyrwood" version)"
+        echo "$output"
+        grep -Fq "$VERSION" <<<"$output"

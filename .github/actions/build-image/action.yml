@@ -1,0 +1,44 @@
+name: Build Wyrwood candidate image
+description: Build and push the multi-platform Wyrwood controller candidate image to GHCR.
+inputs:
+  image:
+    description: Registry image name
+    required: true
+  tag:
+    description: Candidate tag
+    required: true
+  version:
+    description: Wyrwood version embedded in the binary
+    required: true
+  digest-file:
+    description: Output file for the pushed image index digest
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+    - name: Build and push candidate image for amd64 and arm64
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        TAG: ${{ inputs.tag }}
+        VERSION: ${{ inputs.version }}
+        DIGEST_FILE: ${{ inputs.digest-file }}
+      run: |
+        set -euo pipefail
+        metadata="$(mktemp)"
+        trap 'rm -f "$metadata"' EXIT
+        docker buildx build \
+        --platform linux/amd64,linux/arm64 \
+        --build-arg "VERSION=$VERSION" \
+        --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+        --label "org.opencontainers.image.version=$VERSION" \
+        --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+        --tag "$IMAGE:$TAG" \
+        --push \
+        --metadata-file "$metadata" \
+        .
+        jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$metadata" > "$DIGEST_FILE"

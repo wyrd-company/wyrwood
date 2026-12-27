@@ -46,11 +46,11 @@ case "$legacy_scan_status" in
 esac
 
 assert_exact_line \
-  .github/workflows/submit-package.yml \
-  '          app-client-id: ${{ secrets.REPO_WYRD_FOO_PUBLISHER_APP_ID }}'
+  .github/workflows/publish-linux-packages.yml \
+  '          REPO_WYRD_FOO_PUBLISHER_APP_ID: ${{ secrets.REPO_WYRD_FOO_PUBLISHER_APP_ID }}'
 assert_exact_line \
-  .github/workflows/submit-package.yml \
-  '          app-private-key: ${{ secrets.REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY }}'
+  .github/workflows/publish-linux-packages.yml \
+  '          REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY: ${{ secrets.REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY }}'
 assert_reference README.md '`REPO_WYRD_FOO_PUBLISHER_APP_ID`'
 assert_reference README.md '`REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY`'
 

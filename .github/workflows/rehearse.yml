@@ -1,0 +1,192 @@
+# Rendered by Intentional Release's release-chain template. Apply the template again to change it.
+# Rehearses the GitHub Release's builds and their smoke tests, as release.yml
+# and smoke.yml run them, and the Homebrew formula's recipe, from this commit
+# and with no version tag. When the formula downloads its files from the
+# GitHub Release, it also installs and tests the formula; a formula that
+# downloads from elsewhere is only written. It runs on pull requests, on
+# pushes to the default branch, every week and by hand, so a change to the
+# repository or to a runner image that breaks a build or its smoke test fails
+# here first. It reports to no one and needs no token beyond reading the
+# repository.
+# It installs the Linux packages on clean systems too, unless the version is a
+# prerelease, which publishes none.
+name: Release rehearsal
+
+on:
+  pull_request:
+  # What merges, from a fork's pull request too, which is not rehearsed
+  # until it is on the default branch.
+  push:
+    # A branch filter reads + and a leading ! as pattern characters, which a
+    # backslash makes literal.
+    branches: ["main"]
+  schedule:
+    # Every Monday, so a runner image that changed with no change here is
+    # rehearsed before the next release depends on it.
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rehearse-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  version:
+    name: Read the version
+    # Only a pull request from a branch of this repository: a fork's build
+    # code would run on the build runners, which may be the same hosts that
+    # build releases. The jobs that need this one are skipped with it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      linux-matrix: ${{ steps.linux.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # intentional status reads the release tags and the commits they
+          # name.
+          fetch-depth: 0
+      - uses: ./.github/actions/intentional-release/install
+      - id: version
+        name: Read the version of wyrwood
+        env:
+          UNIT: "wyrwood"
+        run: |
+          # The version this commit's manifests carry, which its build reports.
+          version="$(bash .github/actions/intentional-release/builds/version.sh "$UNIT")"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "Rehearsing $UNIT $version."
+      - id: linux
+        name: Read the Linux packages plan
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # release-targets.jq leaves this target out of a prerelease, so
+          # its packages are not tested as a release's.
+          if [[ "${VERSION%%+*}" == *-* ]]; then
+            echo "$VERSION is a prerelease, which publishes no Linux packages."
+          else
+            bash .github/actions/intentional-release/linux-packages/plan.sh
+          fi
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: "linux"
+            runner: "ubuntu-latest"
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        uses: "./.github/actions/build-release"
+        with:
+          target: ${{ matrix.name }}
+          output-directory: ${{ runner.temp }}/release-files
+          rehearsal: "true"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal-files-${{ matrix.name }}
+          path: ${{ runner.temp }}/release-files/
+          if-no-files-found: error
+          retention-days: 3
+
+  collect:
+    name: Collect the files and write SHA256SUMS
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/intentional-release
+      - name: Download the linux build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rehearsal-files-linux
+          path: ${{ runner.temp }}/builds/linux
+      - name: Collect the GitHub Release's files and write SHA256SUMS
+        env:
+          BUILDS: "linux"
+          STAGED: ${{ runner.temp }}/staged
+        run: bash .github/actions/intentional-release/builds/collect.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal-staged-files
+          path: ${{ runner.temp }}/staged/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  smoke:
+    name: Test ${{ matrix.target }}
+    needs: [version, collect]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: "linux"
+            runner: "ubuntu-latest"
+            archive: "wyrwood_{version}_linux_x86_64.tar.gz"
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rehearsal-staged-files
+          path: ${{ runner.temp }}/staged
+      - name: Extract the build's archive
+        if: matrix.archive != ''
+        shell: bash
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: bash .github/actions/intentional-release/builds/extract.sh "$RUNNER_TEMP/staged/github-release/${ARCHIVE//\{version\}/$VERSION}" "$RUNNER_TEMP/archive"
+      - name: Check Windows runtime imports
+        if: matrix.archive != ''
+        uses: ./.github/actions/intentional-release/windows-imports
+        with:
+          archive-directory: ${{ runner.temp }}/archive
+      - name: Install and test the build
+        uses: "./.github/actions/smoke-release"
+        with:
+          target: ${{ matrix.target }}
+          version: ${{ needs.version.outputs.version }}
+          files-directory: ${{ runner.temp }}/staged/github-release
+          archive-directory: ${{ matrix.archive != '' && format('{0}/archive', runner.temp) || '' }}
+
+  linux-install:
+    name: Install staged Linux packages (${{ matrix.format }}, ${{ matrix.architecture }})
+    needs: [version, collect]
+    if: needs.version.outputs.linux-matrix != ''
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.version.outputs.linux-matrix) }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rehearsal-staged-files
+          path: ${{ runner.temp }}/staged
+      - name: Install staged packages
+        env:
+          FORMAT: ${{ matrix.format }}
+          ARCHITECTURE: ${{ matrix.architecture }}
+          VERSION: ${{ needs.version.outputs.version }}
+          COMMANDS: "[\"wyrwood wyrwood version\"]"
+        run: bash .github/actions/intentional-release/linux-packages/install.sh clean "$FORMAT" "$ARCHITECTURE" "$VERSION" "$RUNNER_TEMP/staged/github-release" "$COMMANDS"

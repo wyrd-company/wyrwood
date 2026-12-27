@@ -227,10 +227,13 @@ paru -S wyrwood-bin
 
 ### Release archive
 
-Each [GitHub release](https://github.com/wyrd-company/wyrwood/releases) provides
-Linux `tar.gz`, DEB, and RPM artifacts for `amd64` and `arm64`, plus
-`checksums.txt`. After extracting the executable, install the service pair and
-accounts:
+Choose a Wyrwood product release with a bare version tag on the
+[GitHub releases](https://github.com/wyrd-company/wyrwood/releases) page
+(docs-only `wyrwood-docs@<version>` releases carry no archives or checksums).
+Each product release provides Linux `tar.gz`, DEB, and RPM artifacts for `amd64`
+and `arm64`, plus `SHA256SUMS` (product releases before `0.7.3` ship
+`checksums.txt` instead). After extracting the executable, install the service
+pair and accounts:
 
 ```bash
 sudo install -m 0755 wyrwood /usr/local/bin/wyrwood
@@ -399,8 +402,9 @@ agent before replacing its executable and units. An installation without this
 hook needs a root bootstrap **before its first upgrade**.
 
 Download the target release archive and verify its SHA-256 against that
-release's `checksums.txt`. Extract it. From the extracted directory, install
-the stop script first, then the hook:
+release's `SHA256SUMS` (or `checksums.txt` on releases before `0.7.3`).
+Extract it. From the extracted directory, install the stop script first,
+then the hook:
 
 ```bash
 sudo install -Dm644 packaging/preinstall.sh \

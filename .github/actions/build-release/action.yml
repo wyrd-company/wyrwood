@@ -1,0 +1,77 @@
+name: Build Wyrwood release assets
+description: Build Linux amd64 and arm64 archives and Debian/RPM packages with GoReleaser.
+inputs:
+  target:
+    description: GitHub Release build name
+    required: true
+  output-directory:
+    description: Directory to stage the release assets
+    required: true
+  rehearsal:
+    description: Build the committed version without requiring a release tag
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - id: release
+      name: Resolve release version
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        REHEARSAL: ${{ inputs.rehearsal }}
+      run: |
+        set -euo pipefail
+        test "$TARGET" = linux
+        version="$(yq -r '.products.wyrwood.version' docs/user/docs.yml)"
+        if [[ "$REHEARSAL" != true ]]; then
+        test "$GITHUB_REF_TYPE" = tag
+        test "$version" = "$GITHUB_REF_NAME"
+        test "$(git rev-parse "refs/tags/$version^{}")" = "$(git rev-parse HEAD)"
+        fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - name: Set up Node.js
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: "26"
+
+    - name: Enable pnpm through Corepack
+      shell: bash
+      working-directory: internal/web/frontend
+      run: |
+        npm install --global corepack
+        corepack enable
+
+    - name: Set up Go
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      with:
+        go-version-file: go.mod
+        cache: true
+
+    - name: Build embedded frontend
+      shell: bash
+      working-directory: internal/web/frontend
+      run: |
+        set -euo pipefail
+        corepack pnpm install --frozen-lockfile
+        corepack pnpm run build
+
+    - name: Build archives and Linux packages
+      uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
+      with:
+        distribution: goreleaser
+        version: v2.20.6
+        args: release --snapshot --clean
+      env:
+        GORELEASER_CURRENT_TAG: ${{ steps.release.outputs.version }}
+        RELEASE_VERSION: ${{ steps.release.outputs.version }}
+
+    - name: Stage built files
+      shell: bash
+      env:
+        OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$OUTPUT_DIRECTORY"
+        cp dist/*.tar.gz dist/*.deb dist/*.rpm "$OUTPUT_DIRECTORY/"

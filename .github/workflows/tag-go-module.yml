@@ -1,0 +1,57 @@
+name: Tag Go module alias
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Bare SemVer release tag to mirror with a v-prefixed Go module alias
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Bare SemVer release tag to mirror with a v-prefixed Go module alias
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    name: Push v-prefixed Go module tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Create and push Go module alias tag
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+          echo "::error::Expected a bare SemVer tag, got: $TAG" >&2
+          exit 1
+          fi
+          git fetch --quiet origin "refs/tags/$TAG:refs/tags/$TAG"
+          commit="$(git rev-parse "refs/tags/$TAG^{commit}")"
+          alias="v$TAG"
+          existing="$(git ls-remote --tags origin "refs/tags/$alias^{}" | awk '{print $1}')"
+          if [[ -z "$existing" ]]; then
+          existing="$(git ls-remote --tags origin "refs/tags/$alias" | awk '{print $1}')"
+          fi
+          if [[ -n "$existing" ]]; then
+          if [[ "$existing" == "$commit" ]]; then
+          echo "Go module alias tag $alias already points to $commit."
+          exit 0
+          fi
+          echo "::error::Tag $alias points to $existing, expected $commit." >&2
+          exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$alias" -m "Go module alias for wyrwood $TAG" "$commit"
+          git push origin "refs/tags/$alias"
+          echo "Created and pushed Go module alias tag $alias at $commit."

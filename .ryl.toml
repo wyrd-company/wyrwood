@@ -83,3 +83,15 @@ forbid-merge-key-shadowing = false   # ryl-only
 # pnpm 12 owns both lockfile documents and rewrites their formatting on startup.
 [lint.per-file-ignores]
 "internal/web/frontend/pnpm-lock.yaml" = ["braces", "brackets", "document-start"]
+# Intentional Release owns these generated workflow and action files via Toha.
+".github/actions/intentional-release/**" = ["brackets", "indentation", "line-length"]
+".github/actions/intentional/action.yml" = ["brackets", "indentation", "line-length"]
+".github/workflows/abandon.yml" = ["brackets", "indentation", "line-length"]
+".github/workflows/build.yml" = ["brackets", "indentation", "line-length"]
+".github/workflows/publish-ghcr.yml" = ["brackets", "indentation", "line-length"]
+".github/workflows/publish-github-release.yml" = ["brackets", "indentation", "line-length"]
+".github/workflows/publish-linux-packages.yml" = ["brackets", "indentation", "line-length"]
+".github/workflows/rehearse.yml" = ["brackets", "indentation", "line-length"]
+".github/workflows/release.yml" = ["brackets", "indentation", "line-length"]
+".github/workflows/smoke.yml" = ["brackets", "indentation", "line-length"]
+".github/workflows/version.yml" = ["brackets", "indentation", "line-length"]

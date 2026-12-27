@@ -1,0 +1,39 @@
+name: Smoke test Wyrwood candidate image
+description: Verify the candidate controller image by digest on linux/amd64 and linux/arm64.
+inputs:
+  image:
+    description: Registry image name
+    required: true
+  digest:
+    description: Expected candidate digest
+    required: true
+  image-ref:
+    description: Candidate image pinned by digest
+    required: true
+  version:
+    description: Expected Wyrwood version
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Set up QEMU
+      uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      with:
+        platforms: arm64
+
+    - name: Verify candidate image on amd64 and arm64
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        DIGEST: ${{ inputs.digest }}
+        IMAGE_REF: ${{ inputs.image-ref }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        test "$IMAGE_REF" = "$IMAGE@$DIGEST"
+        for platform in linux/amd64 linux/arm64; do
+        output="$(docker run --rm --platform "$platform" --entrypoint /usr/bin/wyrwood "$IMAGE_REF" version)"
+        echo "$platform: $output"
+        grep -Fq "$VERSION" <<<"$output"
+        done

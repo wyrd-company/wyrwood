@@ -1,0 +1,84 @@
+{
+  "$schema": "https://intentional.foo/schemas/release-model/1",
+  "paths": {
+    "config": ".intentional/config.yml",
+    "intents": ".intentional/intents",
+    "model": ".intentional/release-model.json"
+  },
+  "release_groups": {
+    "fixed": [],
+    "linked": []
+  },
+  "release_units": {
+    "wyrwood": {
+      "changelog": "CHANGELOG.md",
+      "depends_on": [],
+      "disposition": "managed",
+      "ecosystems": [
+        "go"
+      ],
+      "path": ".",
+      "projections": [
+        {
+          "adapter": "go",
+          "file": "go.mod",
+          "generic": false,
+          "mode": "none",
+          "native_identity": "github.com/wyrd-company/wyrwood",
+          "workspace_file": "go.mod"
+        },
+        {
+          "adapter": "yaml",
+          "file": "docs/user/docs.yml",
+          "generic": true,
+          "mode": "committed",
+          "pointer": "/products/wyrwood/version",
+          "workspace_file": "docs/user/docs.yml"
+        }
+      ],
+      "release_record": "required",
+      "sources": [
+        {
+          "detector": "go-module",
+          "path": "go.mod"
+        }
+      ],
+      "tags": {
+        "primary": {
+          "role": "primary",
+          "tag_after": [],
+          "template": "{version}"
+        }
+      }
+    },
+    "wyrwood-docs": {
+      "changelog": "docs/user/CHANGELOG.md",
+      "depends_on": [
+        "wyrwood"
+      ],
+      "disposition": "managed",
+      "ecosystems": [],
+      "path": "docs/user",
+      "projections": [
+        {
+          "adapter": "yaml",
+          "file": "docs.yml",
+          "generic": true,
+          "mode": "committed",
+          "pointer": "/products/wyrwood/docs-version",
+          "workspace_file": "docs/user/docs.yml"
+        }
+      ],
+      "release_record": "required",
+      "sources": [],
+      "tags": {
+        "primary": {
+          "role": "primary",
+          "tag_after": [],
+          "template": "wyrwood-docs@{version}"
+        }
+      }
+    }
+  },
+  "workspace_tags": {}
+}
