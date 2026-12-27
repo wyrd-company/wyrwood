@@ -101,7 +101,7 @@ tasks:
     cmds:
       - gofmt -w .
       - task: frontend:format
-      - rumdl fmt . --fixable MD013
+      - rumdl fmt .
       - ryl format .
 
   format:check:
@@ -113,7 +113,7 @@ tasks:
     desc: Check source, documentation, and formatting without rewriting files
     deps:
       - frontend:lint
-      - docs:check
+      - docs:lint
       - format:check
       - scripts:check
       - vet
@@ -216,7 +216,7 @@ tasks:
       - bash -n scripts/*.sh
       - python3 -m py_compile scripts/*.py
       - python3 scripts/check-release-toolchain.py
-      - cd scripts && ./check-publishing-secret-contract.sh
+      - scripts/check-publishing-secret-contract.sh
 
   demo:
     desc: >-
@@ -252,10 +252,13 @@ tasks:
       - python3 -m unittest discover -s docs/demo -p 'test_*.py'
 
   docs:check:
-    desc: Lint repository artifacts
+    desc: Check documentation, generated references, and screenshots
+    deps: [docs:lint, docs:media:check]
+
+  docs:lint:
+    desc: Lint Markdown and YAML and check generated references
     cmds:
       - task: docs:generate:check
-      - task: docs:media:check
       - rumdl check .
       - ryl check . --exclude ""
       - ryl format --check .
@@ -280,6 +283,7 @@ tasks:
   dev:
     desc: Run a local controller, rebuilding when source files change
     watch: true
+    method: none
     requires:
       vars: [CONTROLLER_CONFIG]
     env:
@@ -374,6 +378,7 @@ tasks:
     desc: Run the source, documentation, and release configuration checks
     deps:
       - lint
+      - docs:media:check
       - build
       - release:check
       - task: '{{default "test" .TEST_TASK}}'

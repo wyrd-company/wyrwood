@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# ---
+# relationships:
+#   validates: Taskfile
+# ---
 """Validate the commit header passed by Lefthook."""
 
 import pathlib
@@ -14,7 +18,7 @@ def main():
     lines = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()
     header = lines[0] if lines else ""
     # Git generates these headers when merging, reverting, or preparing autosquash.
-    if re.fullmatch(r'(?:Merge \S.*|Revert "\S.*"|(?:fixup|squash|amend)! \S.*)', header):
+    if re.fullmatch(r'(?:Merge \S.*|(?:Revert|Reapply) "\S.*"|(?:fixup|squash|amend)! \S.*)', header):
         return 0
     if re.fullmatch(r"[a-z][a-z0-9-]*(?:\([^()]+\))?!?: \S.*", header):
         return 0

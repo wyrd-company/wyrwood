@@ -9,6 +9,9 @@ __pycache__/
 *.pyc
 
 /internal/web/frontend/node_modules/
+/internal/web/frontend/coverage/
+/internal/web/frontend/npm-debug.log*
+/internal/web/frontend/**/*.tsbuildinfo
 .pnpm-store/
 /internal/web/dist/
 /.task/

@@ -120,11 +120,13 @@ def goreleaser_contract() -> tuple[str, tuple[int, int, int]]:
 def validate_setup_go_steps() -> None:
     setup_steps = action_steps("actions/setup-go@")
 
-    required = {WORKFLOWS / "ci.yml", BUILD_RELEASE_ACTION}
-    found = {workflow for workflow, _ in setup_steps}
-    missing = sorted(str(workflow.relative_to(ROOT)) for workflow in required - found)
-    if missing:
-        raise ContractError(f"expected hosted setup-go in: {', '.join(missing)}")
+    # CI check, docs-publisher, and image each select the Go toolchain.
+    for workflow, expected in ((WORKFLOWS / "ci.yml", 3), (BUILD_RELEASE_ACTION, 1)):
+        found = sum(path == workflow for path, _ in setup_steps)
+        if found != expected:
+            raise ContractError(
+                f"{workflow.relative_to(ROOT)} must have {expected} setup-go steps, found {found}"
+            )
 
     expected_use = f"uses: {SETUP_GO_ACTION}"
     for workflow, step in setup_steps:

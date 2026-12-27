@@ -34,7 +34,9 @@ markdown = ["*.md"]
 
 # Keep repository lint rules independent of user-level configuration.
 [lint.rules]
+anchors = "enable"
 line-length = "disable"
+new-lines = "enable"
 
 [lint.rules.braces]
 level = "error"
@@ -109,18 +111,29 @@ forbid-merge-key-shadowing = false   # ryl-only
 # pnpm 12 owns both lockfile documents and rewrites their formatting on startup.
 [lint.per-file-ignores]
 "internal/web/frontend/pnpm-lock.yaml" = ["braces", "brackets", "document-start"]
-# Intentional Release owns these generated workflow and action files via Toha.
-".github/actions/intentional-release/**" = ["brackets", "indentation", "line-length"]
-".github/actions/intentional/action.yml" = ["brackets", "indentation", "line-length"]
-".github/workflows/abandon.yml" = ["brackets", "indentation", "line-length"]
-".github/workflows/build.yml" = ["brackets", "indentation", "line-length"]
-".github/workflows/publish-ghcr.yml" = ["brackets", "indentation", "line-length"]
-".github/workflows/publish-github-release.yml" = ["brackets", "indentation", "line-length"]
-".github/workflows/publish-linux-packages.yml" = ["brackets", "indentation", "line-length"]
-".github/workflows/rehearse.yml" = ["brackets", "indentation", "line-length"]
-".github/workflows/release.yml" = ["brackets", "indentation", "line-length"]
-".github/workflows/smoke.yml" = ["brackets", "indentation", "line-length"]
-".github/workflows/version.yml" = ["brackets", "indentation", "line-length"]
+# Intentional Release owns the layout and comment spacing of these generated files.
+".github/actions/intentional-release/**" = ["brackets", "comments", "comments-indentation", "indentation", "line-length"]
+".github/actions/intentional/action.yml" = ["brackets", "comments", "comments-indentation", "indentation", "line-length"]
+".github/workflows/abandon.yml" = ["brackets", "comments", "comments-indentation", "indentation", "line-length"]
+".github/workflows/build.yml" = ["brackets", "comments", "comments-indentation", "indentation", "line-length"]
+".github/workflows/publish-ghcr.yml" = ["brackets", "comments", "comments-indentation", "indentation", "line-length"]
+".github/workflows/publish-github-release.yml" = ["brackets", "comments", "comments-indentation", "indentation", "line-length"]
+".github/workflows/publish-linux-packages.yml" = ["brackets", "comments", "comments-indentation", "indentation", "line-length"]
+".github/workflows/rehearse.yml" = ["brackets", "comments", "comments-indentation", "indentation", "line-length"]
+".github/workflows/release.yml" = ["brackets", "comments", "comments-indentation", "indentation", "line-length"]
+".github/workflows/smoke.yml" = ["brackets", "comments", "comments-indentation", "indentation", "line-length"]
+".github/workflows/version.yml" = ["brackets", "comments", "comments-indentation", "indentation", "line-length"]
+
+[lint.rules.comments]
+level = "warning"
+
+[lint.rules.comments-indentation]
+level = "warning"
+
+[lint.rules.truthy]
+level = "warning"
+# GitHub Actions workflows key on `on:`.
+check-keys = false
 
 [format]
 prose-wrap = "never"

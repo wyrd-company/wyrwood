@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import tempfile
 import unittest
@@ -152,8 +153,7 @@ class WiringTests(unittest.TestCase):
         self.assertEqual(task_lines.count(f"- {COMMAND}"), 1)
         invocations = [
             line for line in job_lines
-            if line.startswith("run: go run github.com/go-task/task/v3/cmd/task@")
-            and line.endswith(" docs:publisher")
+            if re.fullmatch(r"run: go run github\.com/go-task/task/v3/cmd/task@v[0-9]+\.[0-9]+\.[0-9]+ docs:publisher", line)
         ]
         self.assertEqual(len(invocations), 1)
 
