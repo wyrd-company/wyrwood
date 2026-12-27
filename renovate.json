@@ -43,6 +43,32 @@
       "depNameTemplate": "openbao/openbao",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the Go tools pinned in contributor setup and CI.",
+      "managerFilePatterns": [
+        "/^Taskfile\\.yml$/",
+        "/^\\.github\\/workflows\\/ci\\.yml$/",
+        "/^\\.devcontainer\\/devcontainer\\.json$/",
+        "/^CONTRIBUTING\\.md$/"
+      ],
+      "matchStrings": [
+        "go (?:install|run) (?<depName>github\\.com/(?:go-task/task/v3|evilmartians/lefthook/v2|rhysd/actionlint))(?:/cmd/[a-z-]+)?@(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "datasourceTemplate": "go"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the contributor setup Corepack pin.",
+      "managerFilePatterns": [
+        "/^Taskfile\\.yml$/"
+      ],
+      "matchStrings": [
+        "\\bcorepack@(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "depNameTemplate": "corepack",
+      "datasourceTemplate": "npm"
     }
   ]
 }

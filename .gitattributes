@@ -12,6 +12,27 @@
 internal/web/frontend/pnpm-lock.yaml linguist-generated=true
 go.sum linguist-generated=true
 docs/user/schemas/** linguist-generated=true
+CHANGELOG.md linguist-generated=true
+docs/user/CHANGELOG.md linguist-generated=true
+docs/user/agent-controller-protocol-reference.md linguist-generated=true
+docs/user/cli-reference.md linguist-generated=true
+docs/user/configuration.md linguist-generated=true
+docs/user/operational-events-reference.md linguist-generated=true
+docs/user/operator-go-reference.md linguist-generated=true
+docs/user/policy-reference.md linguist-generated=true
+.github/actions/intentional-release/** linguist-generated=true
+.github/actions/intentional/action.yml linguist-generated=true
+.github/intentional/plan.json linguist-generated=true
+.github/intentional/renovate.json linguist-generated=true
+.github/workflows/abandon.yml linguist-generated=true
+.github/workflows/build.yml linguist-generated=true
+.github/workflows/publish-ghcr.yml linguist-generated=true
+.github/workflows/publish-github-release.yml linguist-generated=true
+.github/workflows/publish-linux-packages.yml linguist-generated=true
+.github/workflows/rehearse.yml linguist-generated=true
+.github/workflows/release.yml linguist-generated=true
+.github/workflows/smoke.yml linguist-generated=true
+.github/workflows/version.yml linguist-generated=true
 
 # Binary files are never diffed or converted.
 *.png binary

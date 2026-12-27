@@ -39,7 +39,7 @@ Wyrwood delivers OpenBao-backed secrets and signing to Docker containers through
 ```
 
 - Run `task check` before pushing. Use [CONTRIBUTING.md](CONTRIBUTING.md) for setup, focused checks, and releases.
-- Use [the release-chain template](.toha.json) to change its generated workflows and actions. Regenerate published schemas and references with `task docs:generate` from their canonical sources, and let Intentional write the changelogs.
+- The workflows and actions recorded in [`.toha.json`](.toha.json) come from the [`release-chain` template](https://github.com/wyrd-company/intentional-release/tree/main/templates/release-chain). Change them by applying the template again with Toha. Regenerate published schemas and references with `task docs:generate` from their canonical sources, and let Intentional write the changelogs.
 
 ## Thar be Dragons
 

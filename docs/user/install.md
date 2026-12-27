@@ -178,7 +178,18 @@ paru -S wyrwood-bin
 
 ### Release archive
 
-Choose a Wyrwood product release with a bare version tag on the [GitHub releases](https://github.com/wyrd-company/wyrwood/releases) page (docs-only `wyrwood-docs@<version>` releases carry no archives or checksums). Each product release provides Linux `tar.gz`, DEB, and RPM artifacts for `amd64` and `arm64`, plus `SHA256SUMS` (product releases before `0.7.3` ship `checksums.txt` instead). After extracting the executable, install the service pair and accounts:
+Choose a Wyrwood product release with a bare version tag on the [GitHub releases](https://github.com/wyrd-company/wyrwood/releases) page (docs-only `wyrwood-docs@<version>` releases carry no archives or checksums). Each product release provides Linux `tar.gz`, DEB, and RPM artifacts for `amd64` and `arm64`. Download the archive for your architecture and its release's `SHA256SUMS` into the same directory. Use `checksums.txt` for product versions before `0.7.3`.
+
+Set `archive` to the downloaded filename and `checksums` to the downloaded checksum file. This example verifies and extracts the `amd64` archive for `0.7.3`.
+
+```bash
+archive=wyrwood_0.7.3_linux_x86_64.tar.gz
+checksums=SHA256SUMS
+awk -v archive="$archive" '$2 == archive' "$checksums" | sha256sum --check &&
+  tar -xzf "$archive" wyrwood
+```
+
+After verification and extraction succeed, install the executable and its services.
 
 ```bash
 sudo install -m 0755 wyrwood /usr/local/bin/wyrwood

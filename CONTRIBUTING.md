@@ -20,7 +20,7 @@ Corepack selects the version of pnpm pinned in the [frontend package](internal/w
 
 Create a topic branch from `main` and use [Conventional Commits](https://www.conventionalcommits.org/) for commits and pull request titles. Describe the reason for the change, what affects a user, and how you verified it in the pull request. Submit it for review after the local checks pass.
 
-Start with the [product concept](docs/concepts/wyrwood.yml) and the [designs](docs/technical-designs/) when changing the controller, agent, or socket contracts. Use `task docs:generate` after changing schemas, commands, or the exported Go operator API. Follow the [screenshot maintenance guide](docs/demo/README.md) when changing a documented UI flow.
+Start with the [product concept](docs/concepts/wyrwood.yml) and the [designs](docs/technical-designs/) when changing the controller, agent, or socket contracts. Use `task docs:generate` after changing schemas, commands, or the exported Go operator API. Follow the [screenshot maintenance guide](docs/demo/README.md) when the media check reports stale screenshot inputs.
 
 ## Checking a change
 
@@ -40,7 +40,7 @@ Set `WYRWOOD_BAO` to an OpenBao binary and `WYRWOOD_TEST_IMAGE` to a local conta
 
 ## Releases
 
-Install the [Intentional CLI](https://intentional.foo/docs/cli/install/), then record a user-visible change with `task intent:add -- --release-unit wyrwood:patch --message "Describe the change"`. Target the `wyrwood` release unit for product changes and `wyrwood-docs` for changes to the published user documentation. The [Intentional Release chain](https://intentional.foo/docs/release/release-chain/) explains how intents are cut on `main`, how the tested artifacts are published, and how to retry or abandon a release. The release-chain workflow and action files are managed by [Toha](.toha.json).
+Install the [Intentional CLI](https://intentional.foo/docs/cli/install/), then record a user-visible change with `task intent:add -- --release-unit wyrwood:patch --message "Describe the change"`. Target the `wyrwood` release unit for product changes and `wyrwood-docs` for changes to the published user documentation. The [Intentional Release chain](https://intentional.foo/docs/release/release-chain/) explains how intents are cut on `main` and how the tested artifacts are published. For retries and abandonment, see [Recover a standalone release](https://intentional.foo/docs/release/recover-standalone/). The release-chain workflow and action files are managed by [Toha](.toha.json).
 
 Product releases use a bare SemVer tag and publish GitHub release artifacts and the controller image at `ghcr.io/wyrd-company/wyrwood`. Stable product releases also send APT, RPM, and `wyrwood-bin` AUR packages to `repo.wyrd.foo`. Package submission uses the repository secrets `REPO_WYRD_FOO_PUBLISHER_APP_ID` and `REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY`.
 
