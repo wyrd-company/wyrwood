@@ -6,9 +6,9 @@ Use [GitHub Issues](https://github.com/wyrd-company/wyrwood/issues) to report a 
 
 ## Setting up
 
-Open the checkout in its [development container](.devcontainer/devcontainer.json). It installs the tools pinned in `task setup` and enables the Git hooks. The development container uses the host Docker engine for image builds. Run agent demos and tests that start or restart a real engine on a disposable Linux host.
+Open a clone of the repository in its [development container](.devcontainer/devcontainer.json). It installs the tools pinned in `task setup` and enables the Git hooks. The development container uses the host Docker engine for image builds. Run agent demos and tests that start or restart a real engine on a disposable Linux host.
 
-For a native setup, install the Go version declared in [`go.mod`](go.mod), Node.js 26, npm, Python 3 with `venv`, and Docker with Buildx. Put `$(go env GOPATH)/bin` and `$HOME/.local/bin` on your `PATH`, then run:
+For a native setup, install the Go version declared in [`go.mod`](go.mod), Node.js 26, npm, Python 3 with `venv`, and Docker with Buildx. Put `$(go env GOPATH)/bin` and `$HOME/.local/bin` on your `PATH` before running setup.
 
 ```sh
 go run github.com/go-task/task/v3/cmd/task@v3.52.0 setup
@@ -30,7 +30,7 @@ task check
 
 `task check` runs the repository checks, the documentation publisher validation, and the controller image smoke check. The publisher check runs offline with respect to GitHub releases, but needs network access to fetch the pinned publisher and its dependencies.
 
-To run a focused Go test, pass its package and any flags to `task test:go`:
+To run a focused Go test, pass its package and any flags to `task test:go`.
 
 ```sh
 task test:go -- ./operator -run Test
