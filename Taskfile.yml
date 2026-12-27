@@ -125,8 +125,20 @@ tasks:
       - python3 scripts/check-commit-message.py {{.CLI_ARGS}}
 
   test:
-    desc: Run the Go and React test suites
-    deps: [frontend:build, frontend:test:build, frontend:test]
+    desc: Run the Go, React, and Python test suites
+    deps:
+      - frontend:build
+      - frontend:test:build
+      - frontend:test
+      - test:ci-runner
+      - test:docs-media
+      - test:docs-publisher
+      - test:release-manifest
+    cmds:
+      - task: '{{default "test:go:all" .GO_TEST_TASK}}'
+
+  test:go:all:
+    internal: true
     cmds:
       - go test ./...
 
@@ -138,8 +150,14 @@ tasks:
       - go test {{.CLI_ARGS}}
 
   test:ci:
-    desc: Run uncached tests and reject missing integration prerequisites
-    deps: [frontend:build, frontend:test:build, frontend:test]
+    desc: Run uncached Go tests and reject missing integration prerequisites
+    cmds:
+      - task: test
+        vars:
+          GO_TEST_TASK: test:go:ci
+
+  test:go:ci:
+    internal: true
     cmds:
       - bash scripts/test-ci.sh
 
@@ -224,8 +242,14 @@ tasks:
   docs:media:check:
     desc: Check screenshot freshness and local user documentation links
     cmds:
-      - python3 -m unittest discover -s docs/demo -p 'test_*.py'
+      - task: test:docs-media
       - python3 docs/demo/check.py
+
+  test:docs-media:
+    desc: Test the documentation link and screenshot checker
+    run: once
+    cmds:
+      - python3 -m unittest discover -s docs/demo -p 'test_*.py'
 
   docs:check:
     desc: Lint repository artifacts
@@ -304,8 +328,6 @@ tasks:
       - release:check
       - scripts:check
       - test
-      - test:release-manifest
-      - test:ci-runner
       - vet
 
   release:compatibility:
@@ -355,6 +377,3 @@ tasks:
       - build
       - release:check
       - task: '{{default "test" .TEST_TASK}}'
-      - test:docs-publisher
-      - test:release-manifest
-      - test:ci-runner
