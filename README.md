@@ -131,39 +131,43 @@ docs:screenshots`, the real demo stack, and the freshness check run by
 
 ## Releases
 
-Intentional is the only version and release mechanism. Record a change with
-`intentional add`, and release with `intentional plan`, `apply`, and `tag`.
-Release tags are bare SemVer values. A pushed stable tag runs the package
-publisher compatibility preflight, publishes the GitHub release, submits the
-package manifest to `repo.wyrd.foo`, and publishes the controller image to
-`ghcr.io/wyrd-company/wyrwood` with the workflow's own token. Package
+Intentional is the only version and release mechanism. Record user-visible
+changes with `intentional add`. After `CI` passes on `main`, the `Version`
+workflow (`.github/workflows/version.yml`) applies pending intents, commits the
+version bump on `main`, pushes the bare SemVer release tags with the
+`intentional-release/in-flight` mark, and dispatches `Release`
+(`.github/workflows/release.yml`) with its `release` tag and JSON `plan`
+inputs.
+
+`Release` builds and stages the Linux archives, DEB and RPM packages,
+`SHA256SUMS`, and candidate container image, runs the smoke tests (including
+the Linux package submission dry-run), and then publishes the GitHub release,
+the controller image at `ghcr.io/wyrd-company/wyrwood`, and the Linux packages
+(APT, RPM, and `wyrwood-bin` on the AUR) through `repo.wyrd.foo`. Package
 submission uses these product-repository secrets:
 
 - `REPO_WYRD_FOO_PUBLISHER_APP_ID`
 - `REPO_WYRD_FOO_PUBLISHER_PRIVATE_KEY`
 
-Go requires a `v` prefix on a module version, and Intentional templates refuse
-one. After `intentional tag`, create the Go alias on the same commit and push
-it with the release tags:
+Go requires a `v` prefix on a module version while `wyrwood` uses bare SemVer
+release tags. During each `wyrwood` release, the `go-module-tag` release hook
+(`.github/workflows/tag-go-module.yml`) runs after the GitHub release is
+published and pushes the annotated `v<version>` alias on the same commit. The
+alias triggers no release workflow; if needed, the workflow can also be
+dispatched manually with `tag`.
 
-```bash
-git tag -a "v$VERSION" -m "Go module alias for wyrwood $VERSION" "$VERSION^{commit}"
-```
+To retry a failed release, re-run the failed jobs on that `Release` workflow
+run so only the failed jobs and their dependents run again against the tested
+build. To give up on an in-flight release and clear the in-flight mark, run
+`Abandon` (`.github/workflows/abandon.yml`) with the release's version tag.
 
-The alias starts no workflow: the Release and image workflows match only bare
-SemVer tags.
-
-The docs unit can tag the same commit (`wyrwood-docs@<version>`), so the
-Release workflow builds the release tag by name. To rebuild a release, run
-Release by hand with the `tag` input; then run `Publish to wyrd.foo` with
-that tag as `ref`, because only tag-push release runs trigger docs publishing.
-
-The `Publish to wyrd.foo` workflow publishes `docs/user/` through the
-`wyrd.foo` reusable workflow. It runs when the Release workflow succeeds for a
-code tag, so the GitHub Release it reads exists, and when a `wyrwood-docs@*`
-tag is pushed. A plain push to `main` does not publish. To publish an existing
-tag or commit again, dispatch it with that `ref`. Documentation publishing
-uses these separate secrets:
+The `Publish to wyrd.foo` workflow (`.github/workflows/publish-docs.yml`)
+publishes `docs/user/` through the `wyrd.foo` reusable workflow. `Release`
+calls it as a release hook for both `wyrwood` (`product-page`) and
+`wyrwood-docs` (`docs`) after the GitHub release, GHCR image, and Linux
+packages publish. A plain push to `main` does not publish. To publish an
+existing tag or commit again, dispatch it with that `ref`. Documentation
+publishing uses these separate secrets:
 
 - `WYRD_TOOLS_DOCS_PUBLISHER_APP_ID`
 - `WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY`
