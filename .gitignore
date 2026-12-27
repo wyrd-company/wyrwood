@@ -9,6 +9,7 @@ __pycache__/
 *.pyc
 
 /internal/web/frontend/node_modules/
+.pnpm-store/
 /internal/web/dist/
 /.task/
 /internal/web/testdist/
