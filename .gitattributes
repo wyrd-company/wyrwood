@@ -1,1 +1,19 @@
+# Store text with LF line endings in the repository.
+* text=auto
+
+# Scripts keep LF on every platform, or they fail to run.
+*.sh text eol=lf
 .intentional/release-model.json text eol=lf
+
+# Generated output and lockfiles are written by tools. Marking them collapses
+# them in pull request diffs, so nobody reviews them as if they were written by
+# hand.
+internal/web/frontend/pnpm-lock.yaml linguist-generated=true
+go.sum linguist-generated=true
+docs/user/schemas/** linguist-generated=true
+
+# Binary files are never diffed or converted.
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
