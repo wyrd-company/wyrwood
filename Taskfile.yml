@@ -321,7 +321,7 @@ tasks:
   release:check:
     desc: Validate the GoReleaser configuration
     cmds:
-      - go run github.com/goreleaser/goreleaser/v2@v2.20.6 check .goreleaser.yaml
+      - go run github.com/goreleaser/goreleaser/v2@v2.20.7 check .goreleaser.yaml
 
   release:ci:
     desc: Run portable validation required before a release
@@ -346,7 +346,7 @@ tasks:
       - release:ci
     cmds:
       - >-
-          RELEASE_VERSION="{{.RELEASE_VERSION}}" go run github.com/goreleaser/goreleaser/v2@v2.20.6 release --snapshot --clean
+          RELEASE_VERSION="{{.RELEASE_VERSION}}" go run github.com/goreleaser/goreleaser/v2@v2.20.7 release --snapshot --clean
       - >-
           scripts/create-release-manifest.py --artifacts-dir dist --version "{{.RELEASE_VERSION}}" --commit "{{.RELEASE_COMMIT}}" --output dist/release-manifest.json
       - >-
@@ -357,7 +357,7 @@ tasks:
     deps: [frontend:build]
     cmds:
       - >-
-          RELEASE_VERSION="${RELEASE_VERSION:-0.0.0}" go run github.com/goreleaser/goreleaser/v2@v2.20.6 release --snapshot --clean
+          RELEASE_VERSION="${RELEASE_VERSION:-0.0.0}" go run github.com/goreleaser/goreleaser/v2@v2.20.7 release --snapshot --clean
 
   workflows:check:
     desc: Validate GitHub Actions workflows

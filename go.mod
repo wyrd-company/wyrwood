@@ -4,7 +4,7 @@
 
 module github.com/wyrd-company/wyrwood
 
-go 1.27.4
+go 1.27.5
 
 require (
 	charm.land/ssh v0.4.3
