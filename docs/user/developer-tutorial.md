@@ -14,7 +14,7 @@ In this tutorial, we build a small Go program that connects to a Wyrwood control
 
 We need:
 
-- Go 1.27 or later
+- Go 1.27.5 or later
 - The `wyrwood` CLI installed on the machine where we create the saved operator login (see [Install and upgrade Wyrwood](install.md#agent))
 - A running Wyrwood controller reachable over SSH with an approved, connected agent (see [Getting started](getting-started.md)). Note the agent's hostname shown on the **Agents** screen of the controller web interface; we use it as `<agent-name>` below.
 - Access to the controller web interface to approve the operator key we create
