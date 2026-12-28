@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.9
+
+### Fixes
+
+- Building against the Wyrwood Go operator package now requires Go 1.27.5 or later.
+
 ## 0.1.8
 
 ### Features
