@@ -128,13 +128,14 @@ tasks:
     desc: Run the Go, React, and Python test suites
     deps:
       - frontend:build
-      - frontend:test:build
       - frontend:test
       - test:ci-runner
       - test:docs-media
       - test:docs-publisher
       - test:release-manifest
     cmds:
+      # The two Vite builds share the same project lock.
+      - task: frontend:test:build
       - task: '{{default "test:go:all" .GO_TEST_TASK}}'
 
   test:go:all:
